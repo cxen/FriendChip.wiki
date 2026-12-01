@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.imaging`
 
-*Generated from the source (v1.0.3, commit `v1.0.3`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -41,7 +41,7 @@ DENOISING_METHODS: dict[str, dict[str, Any]] = ...
 DENOISING_METHOD_ALIASES: dict[str, str] = ...
 ```
 
-Accepted spellings for a denoising method, mapped to the canonical key. THE table — three copies of it existed (``denoising._METHOD_ALIASES``, an inline dict in ``movies._run_lif_direct``, ``settings_patches._DENOISING_METHOD_ALIASES``) and they had already drifted in what they accepted. Deleted so a fourth cannot be written by copying one.
+Accepted spellings for a denoising method, mapped to the canonical key. THE table: the denoising stage, the movies' LIF-direct path and the webapp's settings save each once kept a copy, and the copies had drifted in what they accepted. One table now, so a fourth copy cannot be made from one of them.
 
 ### `_helpers.DenoisedSourceMissing`
 

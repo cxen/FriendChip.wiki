@@ -1,6 +1,6 @@
 # API: Config
 
-*Generated from the source (v1.0.3, commit `v1.0.3`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.config.adapters`](#friendchipconfigadapters)
 - [`friendchip.config.roi_import`](#friendchipconfigroi_import)

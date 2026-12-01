@@ -1,6 +1,6 @@
 # API: CLI
 
-*Generated from the source (v1.0.3, commit `v1.0.3`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.cli.completion`](#friendchipclicompletion)
 - [`friendchip.cli.describe`](#friendchipclidescribe)
@@ -464,6 +464,22 @@ def run_notify_command(args: argparse.Namespace) -> int
 
 *No docstring.*
 
+### `cli.main.STAGE_SUMMARIES`
+
+```python
+STAGE_SUMMARIES: dict[str, str] = ...
+```
+
+One line per stage for the top-level help, in plain words.
+
+### `cli.main.OTHER_COMMAND_GROUPS`
+
+```python
+OTHER_COMMAND_GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ...
+```
+
+The top-level help's other groups: (heading, ((command, summary), ...)). With the stage groups `_command_groups` adds, every command `build_parser` registers is listed exactly once; an alias (``segment``, ``track``) is not (``TopLevelHelpListsEveryCommandTests``).
+
 ### `cli.main.build_parser`
 
 ```python
@@ -515,6 +531,14 @@ LOCK_STEP = 'check the lock'
 ```
 
 The name of the last step, the lock check, whose failure is the release's.
+
+### `cli.self_update.LAUNCHER`
+
+```python
+LAUNCHER = Path('~/.local/bin/friendchip')
+```
+
+The command the installer writes; ``_installed_at=`` in it names its checkout.
 
 ### `cli.self_update.SelfUpdateRefused`
 
@@ -631,6 +655,19 @@ Check that ``root`` can be moved, fetch, and say how and to what.
 
 Raises :class:`SelfUpdateRefused` with the reason when it cannot. Fetching is
 the only change it makes.
+
+**Args:**
+
+- `root`: The checkout.
+
+### `cli.self_update.launcher_for`
+
+```python
+def launcher_for(root: Path) -> Path | None
+```
+
+The installed ``friendchip`` launcher when it names the checkout at ``root``,
+else ``None`` (no launcher, an unreadable one, or one for another install).
 
 **Args:**
 

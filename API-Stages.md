@@ -1,6 +1,6 @@
 # API: Stages
 
-*Generated from the source (v1.0.3, commit `v1.0.3`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.stages.base`](#friendchipstagesbase)
 - [`friendchip.stages.registry`](#friendchipstagesregistry)
@@ -781,7 +781,12 @@ experiment (a prototroph + auxotroph pair is bound and a dose split declared):
 their report lacks ``details["coupled_excluded"]``, so their level
 statistics still hold a chamber whose partner is below the gate. A report is
 read, never a decision made from it ([INV-21]); a stage that skipped
-(``details.skipped``) applied nothing and is not judged.
+(``details.skipped``) applied nothing and is not judged. ``details_lost``
+names the stages whose report holds nothing but a verification: a
+verification that failed after the run, then one that passed, leaves the
+run's details behind (`write_verification_report`), so which gates the run
+applied cannot be read; such a stage is not judged as stale for any gate,
+which would name a cause status cannot know.
 
 **Args:**
 
