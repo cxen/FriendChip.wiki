@@ -1,0 +1,1861 @@
+# API: Top-level modules
+
+*Generated from the source (v1.0.3, commit `v1.0.3`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+
+- [`friendchip.batch`](#friendchipbatch)
+- [`friendchip.inspect`](#friendchipinspect)
+- [`friendchip.rclone`](#friendchiprclone)
+- [`friendchip.roi_template`](#friendchiproi_template)
+- [`friendchip.slurm`](#friendchipslurm)
+- [`friendchip.study`](#friendchipstudy)
+- [`friendchip.update_check`](#friendchipupdate_check)
+
+## `friendchip.batch`
+
+``friendchip batch`` — run one stage (or the pipeline) over many experiments, one at a time.
+
+### `batch.PIPELINE`
+
+```python
+PIPELINE = 'pipeline'
+```
+
+### `batch.batch_targets`
+
+```python
+def batch_targets() -> list[str]
+```
+
+Every word `stage_plan` accepts: each stage, each alias, ``pipeline``.
+
+What shell completion offers after ``friendchip batch``.
+
+### `batch.Experiment`
+
+```python
+@dataclass(frozen=True)
+class Experiment
+    # constructor: __init__(label: str, source_dir: Path) -> None
+```
+
+Fields:
+
+```python
+label: str
+source_dir: Path
+```
+
+*No docstring.*
+
+#### `batch.Experiment.config_path`
+
+```python
+@property
+config_path: Path
+```
+
+*No docstring.*
+
+### `batch.read_experiment_list`
+
+```python
+def read_experiment_list(path: str | Path) -> list[Experiment]
+```
+
+One experiment per line: ``<path>`` or ``<label>\t<path>`` (last field is the path).
+
+Blank lines and ``#`` comments are ignored. The label defaults to the
+directory name. Missing directories are an error here, not at run time —
+a list with a typo must fail before the first hour of work, not after it.
+
+**Args:**
+
+- `path`: The experiment-list text file (``~`` is expanded). Each listed directory must exist and hold a ``friendchip_config.json``; any that does not, or a list naming no experiment, raises ``ValueError``.
+
+### `batch.stage_plan`
+
+```python
+def stage_plan(what: str, *, skip_movies: bool = False) -> list[tuple[str, str]]
+```
+
+``[(env, stage), …]`` for one stage, or every stage for ``pipeline``.
+
+``pipeline`` keeps the ``run_pipeline.sh`` order.
+
+**Args:**
+
+- `what`: A registered stage name or one of its aliases (``segment``, ``track``), ``movies``, or ``pipeline`` for every pipeline stage in order; anything else raises ``ValueError``.
+- `skip_movies`: With ``pipeline``, leave out the two movie stages (``growth_movies``, ``growth_radius_movies``). Ignored for a single stage.
+
+### `batch.live_process_for`
+
+```python
+def live_process_for(config_path: Path) -> int | None
+```
+
+Pid of a ``friendchip`` process holding ``--config <config_path>``, else None.
+
+Literal match over ``/proc`` command lines — ``pgrep -f`` takes a regex, and the
+``+`` in a folder name such as ``StrainA+StrainB`` is a quantifier there, which is
+how a liveness check that "worked" on every test path never matched a real one. A
+relative ``--config`` value is resolved against THAT process's cwd
+(``/proc/<pid>/cwd``), so a run started as
+``cd <experiment>; friendchip … --config friendchip_config.json``
+is found from any directory; where the cwd cannot be read (another user's
+process) only the literal value is compared. Linux only; elsewhere nothing can
+be said and None is returned.
+
+**Args:**
+
+- `config_path`: The experiment's config file. Matched both literally and by its resolved real path; the calling process and its ancestors are never matched, nor is a ``friendchip batch``, ``cleanup`` or ``notify`` process (none of them is a run).
+
+### `batch.BatchOutcome`
+
+```python
+@dataclass
+class BatchOutcome
+    # constructor: __init__(
+    label: str,
+    stage: str,
+    result: str,
+    status: str = '',
+    message: str = '',
+    minutes: float = 0.0,
+    attempts: int = 0,
+) -> None
+```
+
+Fields:
+
+```python
+label: str
+stage: str
+result: str
+status: str = ''
+message: str = ''
+minutes: float = 0.0
+attempts: int = 0
+```
+
+What happened, per (experiment, stage) — the record the summary prints from.
+
+### `batch.run_batch`
+
+```python
+def run_batch(
+    experiments: Sequence[Experiment],
+    what: str,
+    *,
+    manifest: Path | None = None,
+    retries: int = 1,
+    stop_on_error: bool = True,
+    dry_run: bool = False,
+    force: bool = False,
+    log_path: Path | None = None,
+    skip_movies: bool = False,
+    study_root: Path | None = None,
+    study_instruments: Sequence[str] | None = None,
+    runner: Callable[[list[str], Path], int] | None = None,
+    is_live: Callable[[Path], int | None] = live_process_for,
+    sleep: Callable[[float], None] = time.sleep,
+    poll_s: float = 30.0,
+) -> tuple[int, list[BatchOutcome]]
+```
+
+Run *what* over *experiments* in order; return (exit code, outcomes).
+
+``runner(argv, cwd)`` executes one stage and returns its exit code — the
+default is ``subprocess.run``; tests inject one that writes a report.
+Exit code 0 when every stage of every experiment ended ``ok``/``partial``
+(or was skipped for already being so) and, with ``study_root``, every study
+refresh landed; 1 otherwise.
+
+**Args:**
+
+- `experiments`: The experiments to run, in order (see ``read_experiment_list``).
+- `what`: A stage name or ``pipeline`` (see ``stage_plan``).
+- `manifest`: The ``pixi.toml`` passed to every ``pixi run`` as ``--manifest-path``; None looks up this checkout's manifest (not on a dry run).
+- `retries`: How many extra attempts a failed stage gets (``1`` = up to two attempts).
+- `stop_on_error`: Stop the whole batch at the first failed stage; when False, skip that experiment's later stages and go on to the next.
+- `dry_run`: Log the command each stage would run and run no stage; the reports are still read, so a stage already ``ok`` is still skipped.
+- `force`: Re-run a stage whose report is already ``ok``.
+- `log_path`: A file every log line is appended to as well as printed; None prints only.
+- `skip_movies`: Leave the movie stages out of ``pipeline``.
+- `study_root`: A studies root; when set, the registries are synced at the end and, in each study holding an experiment whose every stage ended ok or partial, the outputs ``study status`` does not call current are rebuilt (see ``refresh_studies``). None refreshes nothing.
+- `study_instruments`: The instrument roots ``study sync`` scans; None reads them from the registries under ``study_root``.
+- `runner`: ``runner(argv, cwd)`` runs one command and returns its exit code; None uses ``subprocess.run``.
+- `is_live`: Returns the pid of a run already holding a config, else None. When one is found the batch waits for it to exit, then skips the stage if its report now reads ok or partial, and runs it otherwise.
+- `sleep`: Called with ``poll_s`` while waiting on a live run.
+- `poll_s`: Seconds between liveness checks while waiting.
+
+### `batch.refresh_studies`
+
+```python
+def refresh_studies(
+    studies_root: Path,
+    experiments: Sequence[Experiment],
+    *,
+    instruments: Sequence[str] | None,
+    manifest: Path | None,
+    dry_run: bool,
+    runner: Callable[[list[str], Path], int],
+    log: Callable[[str], None],
+    outcomes: list[BatchOutcome],
+) -> bool
+```
+
+Sync the registries under *studies_root*, then rebuild what went stale.
+
+A study is refreshed when one of *experiments* is a member of it, and an
+output only when ``study status`` does not call it current — so the answer
+comes from the manifest and the files on disk, never from what this batch
+remembers doing. The root's own registry is the corpus study, which is
+database-only (its members bind different factors by design); any study
+whose members disagree is database-only for the same reason, and says so.
+A rebuild counts only when its manifest entry was rewritten by this attempt.
+Returns False when any refresh failed.
+
+**Args:**
+
+- `studies_root`: The directory holding the study registries (its own registry, when present, is the corpus study).
+- `experiments`: The experiments whose every stage ended ok or partial; only studies with one of them as a member are rebuilt.
+- `instruments`: The instrument roots ``study sync`` scans; None (or empty) reads them from the existing registries' includes.
+- `manifest`: The ``pixi.toml`` passed to each rebuild's ``pixi run``, or None for none.
+- `dry_run`: Sync without writing and log the rebuild commands instead of running them.
+- `runner`: ``runner(argv, cwd)`` runs one rebuild and returns its exit code.
+- `log`: Called with each log line.
+- `outcomes`: The batch's outcome list; one entry per sync failure, skip and rebuild is appended (mutated in place).
+
+### `batch.array_task_refusal`
+
+```python
+def array_task_refusal() -> str | None
+```
+
+Why a batch cannot start in this process, or None when it can.
+
+Inside a SLURM array task every stage the batch launches inherits the task id
+and writes its report as that task's shard, while the batch reads only the
+whole-run report: each stage would read as a failure although it succeeded.
+The test is the one the report writer applies (``current_run_scope``).
+
+## `friendchip.inspect`
+
+Microscopy metadata inspection for LIF and ND2 files.
+
+### `inspect.inspect_file`
+
+```python
+def inspect_file(
+    path: str | Path,
+    *,
+    position: int | None = None,
+    full_xml: bool = False,
+    engine: str = 'auto',
+    nd2_search_window: int = 100,
+    nd2_retries: int = 2,
+    tail_bytes: int = 4096,
+) -> dict[str, object]
+```
+
+Inspect a ``.lif`` or ``.nd2`` microscopy file and return a metadata dict.
+
+**Args:**
+
+- `path`: Absolute path to the microscopy file.
+- `position`: 1-based scene/position index for a deep metadata dump. When ``None`` only the summary (all scenes) is returned.
+- `full_xml`: Include the full OME-XML string rather than a 2 000-character preview.
+- `engine`: ``"auto"`` reads an ND2 file with both the nd2 library (``nd2_backend``) and bioio, and any other file with bioio. ``"bioio"`` forces the bioio reader only. ``"nd2"`` uses the nd2 library directly (ND2 files only; position deep-inspect is not supported with this engine).
+- `nd2_search_window`: Initial ``search_window`` for ``nd2.ND2File``.
+- `nd2_retries`: How many times to retry opening with a wider ``search_window`` (x10, then x100 the initial one); at most 2 take effect, and 0 still makes one attempt.
+- `tail_bytes`: Bytes read from the end of file for ND2 footer diagnostics.
+
+**Returns:** JSON-serialisable metadata dict.  Never raises — errors are returned inside the dict under the ``"error"`` key.
+
+### `inspect.read_physical_pixel_sizes_per_channel`
+
+```python
+def read_physical_pixel_sizes_per_channel(path: str | Path) -> dict[str, object]
+```
+
+Return per-channel physical pixel sizes in µm/px.
+
+For ND2 files each channel's ``volume.axesCalibration`` is read directly,
+so channels acquired at different binning settings report different values.
+For LIF and other formats a single calibration from bioio is replicated
+across all channels (the LIF XML stores one calibration per series).
+
+Returns::
+
+    {
+        "channels": {channel_name: {"x_um": float, "y_um": float}, ...},
+        "error": str | None,
+    }
+
+Never raises.
+
+**Args:**
+
+- `path`: The raw image file (``.nd2``, ``.lif`` or any format bioio reads; ``~`` is expanded). A missing file comes back as an ``error``.
+
+### `inspect.detected_pixel_size_um`
+
+```python
+def detected_pixel_size_um(
+    result: Mapping[str, object],
+) -> tuple[float | None, str | None]
+```
+
+ONE µm/px from :func:`read_physical_pixel_sizes_per_channel`'s reading.
+
+The config holds one calibration for every channel (schema 12).
+The first channel's x (else y) is it; a note names any channel that
+disagrees, so a binned channel is never dropped silently. ``(None, None)``
+when the file reports none.
+
+**Args:**
+
+- `result`: The dict ``read_physical_pixel_sizes_per_channel`` returned; only its ``channels`` map is read, and a non-positive size is ignored.
+
+### `inspect.lif_frame_times`
+
+```python
+def lif_frame_times(image: Any) -> list[Any]
+```
+
+One acquisition time per frame of a ``liffile`` image (``datetime64[ms]``,
+UTC), ``[]`` when it recorded none.
+
+``LifImage.timestamps`` holds one entry per plane, T × C, so every C-th entry
+is a frame's. Each image carries its own list, which is what keeps
+``001_Rich/Position002`` and ``002_Poor/Position002`` apart: keyed by the
+leaf name, the earlier group once took the later group's times.
+
+**Args:**
+
+- `image`: One ``liffile`` image (a ``LifImage``); its ``timestamps`` and ``sizes`` (``T``, ``C``) are read.
+
+### `inspect.read_frame_timestamps`
+
+```python
+def read_frame_timestamps(path: str | Path) -> dict[str, Any]
+```
+
+Per-position acquisition times recorded in a `.lif` / `.nd2` file.
+
+Returns ``{"positions": [{"index", "scene", "n_frames", "times": [ISO, …]}],
+"error": str | None}``. Never raises; a file the readers cannot time comes
+back with empty ``times`` and the reason in ``error``.
+
+**Args:**
+
+- `path`: The raw ``.lif`` or ``.nd2`` file (``~`` is expanded); any other suffix comes back with an ``error``.
+
+### `inspect.frame_interval_summary`
+
+```python
+def frame_interval_summary(
+    timestamps: dict[str, Any],
+    *,
+    gap_factor: float = 2.0,
+) -> dict[str, Any]
+```
+
+Reduce :func:`read_frame_timestamps` to one interval and the gaps in it.
+
+``interval_min`` is the median over positions of each position's median
+frame-to-frame interval — robust to a single paused position and to the
+gaps themselves. A gap is an interval more than ``gap_factor`` × that
+position's median, reported as ``(position index, frame AFTER the gap,
+minutes)``. ``None`` when no position carries two timestamps.
+
+**Args:**
+
+- `timestamps`: The dict ``read_frame_timestamps`` returned (its ``positions``, each with ISO ``times`` and optional ``frame_numbers``).
+- `gap_factor`: How many times a position's median interval an interval must exceed to count as a gap (also passed to the interval-change check).
+
+## `friendchip.rclone`
+
+Thin rclone wrapper for the "Work locally" staging flow.
+
+### `rclone.RcloneResult`
+
+```python
+@dataclass
+class RcloneResult
+    # constructor: __init__(
+    ok: bool,
+    returncode: int,
+    bytes_transferred: int = 0,
+    files_transferred: int = 0,
+    errors: list[str] = list(),
+    message: str = '',
+) -> None
+```
+
+Fields:
+
+```python
+ok: bool
+returncode: int
+bytes_transferred: int = 0
+files_transferred: int = 0
+errors: list[str] = field(default_factory=list)
+message: str = ''
+```
+
+*No docstring.*
+
+### `rclone.available`
+
+```python
+def available() -> bool
+```
+
+True when an rclone binary is on PATH.
+
+### `rclone.version`
+
+```python
+def version() -> str
+```
+
+*No docstring.*
+
+### `rclone.free_bytes`
+
+```python
+def free_bytes(path: Path) -> int
+```
+
+Free bytes on the filesystem holding ``path`` (walking up to the first
+existing ancestor, so an as-yet-uncreated working directory can be checked).
+
+**Args:**
+
+- `path`: Any path, existing or not. 0 is returned when the filesystem cannot be queried.
+
+### `rclone.copy_tree`
+
+```python
+def copy_tree(
+    src: Path,
+    dst: Path,
+    *,
+    include: Sequence[str] | None = None,
+    progress_cb: ProgressCallback | None = None,
+    dry_run: bool = False,
+) -> RcloneResult
+```
+
+Copy ``src`` into ``dst`` (additive; never deletes at the destination).
+
+**Args:**
+
+- `src`: The directory to copy; a missing one returns a failed result.
+- `dst`: The destination directory; a file already there and newer, or unchanged, is skipped (``--update``), so a re-run copies only what is missing or changed.
+- `include`: rclone ``--include`` filter patterns, relative to ``src``; None or empty transfers the whole tree.
+- `progress_cb`: Called as ``(bytes_done, bytes_total, message)`` on each rclone stats line; ``bytes_total`` is 0 while rclone is still scanning, meaning unknown. None reports nothing.
+- `dry_run`: Pass ``--dry-run``: rclone reports what it would transfer and changes nothing.
+
+### `rclone.move_tree`
+
+```python
+def move_tree(
+    src: Path,
+    dst: Path,
+    *,
+    include: Sequence[str] | None = None,
+    progress_cb: ProgressCallback | None = None,
+    dry_run: bool = False,
+) -> RcloneResult
+```
+
+Copy ``src`` into ``dst``, then remove it from ``src``.
+
+Additive at the destination exactly like :func:`copy_tree` — the deletion is
+on the source side, and rclone performs it per file only after that file has
+copied and been checked at the destination.
+
+``--delete-empty-src-dirs`` is where the versions differ, so do not read
+either behaviour as the contract: on **1.60.1** it removes the empty
+directories *under* ``src`` but NOT ``src`` itself — which is why the first
+version of this reported "still present after move" for every tree it had in
+fact emptied — while on **1.75.0** the root goes too (measured 2026-08-18,
+both). :func:`_remove_empty_tree` covers both: it treats an already-absent
+root as removed, and it deletes the husk only when the tree holds no files,
+because a leftover file means something did not transfer and that is a state
+to report rather than delete.
+
+**Args:**
+
+- `src`: The directory to move; each file is removed from it once it is at the destination (one skipped there as newer included), and the emptied tree is removed after a successful real run.
+- `dst`: The destination directory; a file already there and newer, or of the same size and mtime, is skipped (``--update``), yet its ``src`` copy is still removed.
+- `include`: rclone ``--include`` filter patterns, relative to ``src``; None or empty transfers the whole tree.
+- `progress_cb`: Called as ``(bytes_done, bytes_total, message)`` on each rclone stats line; ``bytes_total`` is 0 while rclone is still scanning, meaning unknown. None reports nothing.
+- `dry_run`: Pass ``--dry-run``: rclone reports what it would transfer and changes nothing. Nothing is removed from ``src``.
+
+## `friendchip.roi_template`
+
+Seed a position's stabilisation ROI from a template of hand-picked ones.
+
+### `roi_template.CANONICAL_ROWS`
+
+```python
+CANONICAL_ROWS = 1024
+```
+
+### `roi_template.MIN_LABELLED_POSITIONS`
+
+```python
+MIN_LABELLED_POSITIONS = 3
+```
+
+### `roi_template.ENTRANCE_MASK_TOL_ROWS`
+
+```python
+ENTRANCE_MASK_TOL_ROWS = 60
+```
+
+### `roi_template.RoiTemplate`
+
+```python
+@dataclass(frozen=True)
+class RoiTemplate
+    # constructor: __init__(profile: np.ndarray, n_samples: int) -> None
+```
+
+Fields:
+
+```python
+profile: np.ndarray
+n_samples: int
+```
+
+An averaged chip cross-section, in canonical orientation and length.
+
+#### `roi_template.RoiTemplate.rows`
+
+```python
+@property
+rows: int
+```
+
+*No docstring.*
+
+### `roi_template.row_profile`
+
+```python
+def row_profile(frame: np.ndarray) -> np.ndarray
+```
+
+z-scored row-mean intensity — the chip's cross-section, illumination removed.
+
+**Args:**
+
+- `frame`: One raw frame, rows × columns. Extra dimensions are reduced first: a trailing axis of length 4 or less (colour channels) keeps its first plane, otherwise a leading axis is squeezed.
+
+### `roi_template.build_template`
+
+```python
+def build_template(
+    samples: list[tuple[np.ndarray, float, int]],
+    *,
+    rows: int = CANONICAL_ROWS,
+) -> RoiTemplate | None
+```
+
+Average ``(profile, band_centre_px, frame_height)`` triples into a template.
+
+``None`` when there are too few to be worth it — the caller must say so rather
+than seed from a template it knows is thin.
+
+**Args:**
+
+- `samples`: One ``(profile, band_centre_px, frame_height)`` per hand-labelled position: its ``row_profile``, the centre row of its stabilisation rect in frame pixels, and its frame height in px. A sample with a non-positive height or a profile shorter than two rows is dropped.
+- `rows`: The canonical length every profile is resampled to.
+
+### `roi_template.locate_band`
+
+```python
+def locate_band(
+    template: RoiTemplate,
+    profile: np.ndarray,
+    height: int,
+) -> tuple[float, bool]
+```
+
+Return ``(band_centre_px, flipped)`` for one position's profile.
+
+Circular cross-correlation against the template and its mirror; the better
+score decides the orientation, so "which way up is this chip?" is measured
+from the whole cross-section rather than guessed from which end is brighter.
+
+Alignments that put the template's entrance below the bottom of the frame are
+masked out before the argmax, per orientation. Without that, the mirrored
+orientation can wrap the entrance round to within ~50 rows of the real one and
+win on noise — the right centre with the wrong ``flipped`` verdict, which is
+the field the crop side is keyed on.
+
+**Args:**
+
+- `template`: The template ``build_template`` returned.
+- `profile`: The position's ``row_profile``.
+- `height`: The position's frame height in px; the centre is returned in these rows.
+
+### `roi_template.band_to_crop_offsets`
+
+```python
+def band_to_crop_offsets(
+    labelled: list[tuple[list[int], list[int], int]],
+) -> tuple[float, float, float, float, float] | None
+```
+
+Learn where the CROP box sits relative to the band, on this chip.
+
+``labelled`` is ``(stab_rect, crop_rect, frame_height)`` triples, rects as
+``[x0, y0, x1, y1]``. Returns the medians of
+``(band_height, crop_offset_from_band, crop_height, crop_x0, crop_x1)``, with
+the offset in the **canonical** orientation `propose_rects` expects: positive
+means "crop below the band", as it is on a chip whose band sits in the upper
+half of the frame.
+
+The chip is rigid: the label band, the entrance and the chambers keep fixed
+offsets, and only the whole assembly moves in the frame. So once the band is
+located the crop box follows from an offset — which is what makes seeding worth
+doing at all, rather than seeding the stab rect and leaving the user the other
+twenty draws. Medians, not means, because one mis-drawn rect among twenty
+should not move the answer (and the measurement that killed single-label
+calibration is the same lesson).
+
+**The sign must be canonicalised before the median, and the frame height is
+what says which way to flip** — the same `centre > rows / 2` rule that
+`_canonicalise` applies when building the template, so the two halves of the
+seed agree on what "unflipped" means. A raw offset is signed in FRAME
+coordinates, so a band-high position contributes +300 and a band-low one −300
+for the very same chip. Median them together and the answer is not a
+compromise, it is whichever orientation happened to hold the majority — and
+since `propose_rects` then mirrors it for the *proposed* position, a
+band-low-majority set puts EVERY crop box on the wrong side of its band, in
+both orientations at once. Measured on one chip (9 band-high, 11 band-low):
+the raw median was −79.75, a value no position on that chip has.
+
+``None`` when there is nothing to learn from.
+
+**Args:**
+
+- `labelled`: One ``(stab_rect, crop_rect, frame_height)`` per hand-labelled position, rects ``[x0, y0, x1, y1]`` in px; a triple whose rects are not four numbers or whose height is non-positive is skipped.
+
+### `roi_template.propose_rects`
+
+```python
+def propose_rects(
+    centre: float,
+    flipped: bool,
+    offsets: tuple[float, float, float, float, float],
+    *,
+    width: int,
+    height: int,
+) -> tuple[list[int], list[int]]
+```
+
+Build ``(stab_rect, crop_rect)`` around a located band.
+
+The stabilisation strip spans the full width — ECC is translation-only, so a
+full-width strip over the landmark row registers better than a tight box on one
+label (the same reasoning as ``_detect_bright_rect``). The crop offset is
+MIRRORED for a flipped position, or every upside-down chip gets its crop box on
+the wrong side of the band. That mirror is only correct because ``offsets``
+arrives in the canonical band-high convention — see `band_to_crop_offsets`,
+where mixing the two orientations under one median put the crop on the wrong
+side for *both*.
+
+Rects are clamped into the frame, which means a proposal built on the wrong
+side of the band comes back as a sliver against an edge rather than an error.
+The caller must reject a crop shorter than the ``crop_height`` it asked for
+(`webapp.blueprints.crop` does, as a named skip) — a clamped rect that is
+handed over as a proposal is a status record that lies about its subject.
+
+**Args:**
+
+- `centre`: The band's centre row in px, from ``locate_band``.
+- `flipped`: Whether the position is upside down relative to the template (from ``locate_band``); the crop offset is mirrored when True.
+- `offsets`: The ``band_to_crop_offsets`` medians, in the canonical orientation.
+- `width`: The frame width in px; the stab strip spans all of it.
+- `height`: The frame height in px; both rects are clamped to it.
+
+## `friendchip.slurm`
+
+SLURM job file generation for FriendChip pipelines.
+
+### `slurm.ARRAY_SUBMIT_NAME`
+
+```python
+ARRAY_SUBMIT_NAME = 'submit_slurm_array.sh'
+```
+
+### `slurm.STAGE_SCRIPT_NAME`
+
+```python
+STAGE_SCRIPT_NAME = 'slurm_stage.sh'
+```
+
+### `slurm.GENERATOR_REVISION`
+
+```python
+GENERATOR_REVISION = 12
+```
+
+Bumped only when REGENERATION IS REQUIRED for correctness: the scripts live in the experiment dir, nothing upgrades them, and every miss is silent (the run works like the version that generated it). 1: per-stage LD_LIBRARY_PATH; 2: mail split + reporters + denoising skip; 3: `final` list from GROWTH_ANALYSIS_STAGE_ORDER; 4: POSITIONS_PER_TASK; 5: growth_model joins the `final` list — it was a CLI-private adapter, so it was in no generated script and the 39-experiment rerun produced no growth_model output at all. A script generated at revision 4 runs one stage fewer, which is exactly the silent miss this stamp exists to surface. 6: one position manifest per submission — a revision-5 script rewrites the shared positions.txt, so resubmitting reassigns queued tasks. 7: `data_quality` moves after `growth_analysis` — it reads the `track_output_strack_updated.csv` that stage WRITES, so a revision-6 script produces a QC verdict describing the previous generation of the table (or, on a first pass, raw STRACK, which over-reports faults). The stage list is the run, so this is exactly the silent miss the stamp exists to surface. 8: array time limits derive from the RUNTIME slice. A revision-7 script bakes the limits in at generation time while letting `POSITIONS_PER_TASK` be overridden at submission, so submitting one with `POSITIONS_PER_TASK=5` gives each task five positions and the single-position four/eight-hour limits — a silent TIMEOUT mid-array that cancels the dependency chain, while the script's own banner claims the limits were scaled. What a run REQUESTS changed, so the stamp moves. 9: `proximity` joins the `final` list, first — the per-cell-frame partner/own fractions the scoped growth analyses select cells by. A revision-8 script never measures them, so the analyses that read them would run against a table from another generation, or none. 10: `CUDA_MODULE` is loaded only in the GPU stages. A revision-9 script loads it in EVERY job, unguarded under `set -e`, and runs `nvidia-smi` as a command that can fail, so a set value ends setup, denoising, `final` and the reporter jobs at their start on a CPU node (no GPU) or a node with no `module` command. What a run does changed, so the stamp moves. 11: a `module load "$CUDA_MODULE"` that fails on a GPU stage warns on stderr and the stage runs. A revision-10 script ends the job there, which costs the queued GPU slot and cancels the `afterok` chain behind it, for a module the pixi envs rarely need (they carry their own CUDA runtime). What a run does changed, so the stamp moves. 12: the optical-flow stages (accessory_masks, optical_flow, growth_of) join the end of `final`, each returning at once unless the config turns it on. A revision-11 script lists them commented, so enabling optical flow in the config runs nothing on the cluster.
+
+### `slurm.read_generator_revision`
+
+```python
+def read_generator_revision(script_path: Path) -> int | None
+```
+
+The revision a generated script was written by, or None if unstamped.
+
+None means "generated before stamping existed", which is strictly older than
+revision 1 — every such script predates both fixes above. It is deliberately
+NOT reported as 0: absence of a stamp and a stamp saying zero are different
+facts, and only one of them can be asserted.
+
+**Args:**
+
+- `script_path`: A generated script; only its first 40 lines are searched for the stamp. An unreadable file reads as unstamped (None).
+
+### `slurm.stale_slurm_scripts`
+
+```python
+def stale_slurm_scripts(source_dir: Path) -> list[tuple[str, int | None]]
+```
+
+Generated scripts in *source_dir* that predate ``GENERATOR_REVISION``.
+
+Returns ``[(filename, revision_or_None), ...]``, empty when everything is
+current or when no scripts exist. A directory with no scripts is not stale —
+it simply is not using SLURM.
+
+**Args:**
+
+- `source_dir`: The experiment's source directory, where the two generated scripts live.
+
+### `slurm.default_slurm_settings`
+
+```python
+def default_slurm_settings() -> dict[str, Any]
+```
+
+The ``slurm`` section's defaults: ``default_config``'s, the one source.
+
+A second copy here once held keys the store did not, so the
+webapp wrote config keys that ``describe`` and the help join could not name.
+
+### `slurm.resolve_hpc_experiment_path`
+
+```python
+def resolve_hpc_experiment_path(
+    config: dict[str, Any],
+    slurm_cfg: dict[str, Any],
+) -> tuple[str, str]
+```
+
+Return ``(path_on_the_cluster, how_it_was_decided)``.
+
+Three sources, in order:
+
+1. an explicit ``hpc_experiment_path`` — always wins, nothing is guessed;
+2. the share-root translation, applied to whichever local path names the
+   experiment on the SHARE. That is ``paths.origin_directory`` when the
+   experiment is staged to a local working copy (the "Work locally" flow
+   records the share path there and blanks it on finish), else
+   ``paths.source_directory``;
+3. nothing — return ``""`` and let the caller refuse.
+
+**Why the translation is only a prefix swap.** One network share mounted on
+two machines differs only in where it is attached: below the mount point the
+tree is byte-identical, spaces included. So a rule as small as
+``~/share -> /cluster/storage`` converts every experiment, and a
+batch submission stops needing a hand-edited path per experiment — which was
+the whole point of running on a cluster.
+
+The reason for source 2's ordering is easy to get backwards: once an
+experiment is staged locally, ``source_directory`` is the LOCAL WORKING COPY
+(`/home/you/<experiment>`), which no cluster can see. ``origin_directory`` is the
+breadcrumb pointing back at the share, and it is the only value that
+translates.
+
+**Args:**
+
+- `config`: The experiment config; only ``paths.origin_directory`` and ``paths.source_directory`` are read.
+- `slurm_cfg`: The ``slurm`` settings (with any command-line overrides applied): ``hpc_experiment_path``, ``share_root_local`` and ``share_root_hpc`` are read; it is not modified.
+
+### `slurm.hpc_repo_dir_warning`
+
+```python
+def hpc_repo_dir_warning(repo_dir: str) -> str | None
+```
+
+Say so when ``hpc_repo_dir`` names the checkout instead of its parent.
+
+The generated scripts build ``$HPC_REPO_DIR/FriendChip/pixi.toml``, so a repo
+directory ending in ``/FriendChip`` points one level too deep. It is the single
+most likely way to get the setting wrong, and it fails only later, inside a
+queued job, as a missing manifest. The command and the webapp both warn
+through this function, so they say the same thing.
+
+**Args:**
+
+- `repo_dir`: The ``slurm.hpc_repo_dir`` value; a trailing slash is ignored.
+
+**Returns:** The warning text, or None when the directory does not end in ``/FriendChip``.
+
+### `slurm.generate_array_submit_script`
+
+```python
+def generate_array_submit_script(
+    config: dict[str, Any],
+    slurm_cfg: dict[str, Any],
+) -> str
+```
+
+*No docstring.*
+
+### `slurm.generate_stage_script`
+
+```python
+def generate_stage_script(config: dict[str, Any], slurm_cfg: dict[str, Any]) -> str
+```
+
+*No docstring.*
+
+### `slurm.write_slurm_scripts`
+
+```python
+def write_slurm_scripts(
+    source_dir: Path,
+    config: dict[str, Any],
+    slurm_cfg: dict[str, Any],
+) -> dict[str, Path]
+```
+
+Write both SLURM scripts to &lt;source_dir>/.
+Returns {script_name: path}.
+
+**Args:**
+
+- `source_dir`: The experiment's source directory (created if absent); both scripts are written there atomically, executable, replacing any older ones.
+- `config`: The experiment config the scripts are generated from.
+- `slurm_cfg`: The ``slurm`` settings to generate with, the cluster experiment path already resolved (see ``resolve_hpc_experiment_path``).
+
+### `slurm.ArrayTaskOutcome`
+
+```python
+@dataclass(frozen=True)
+class ArrayTaskOutcome
+    # constructor: __init__(task_id: str, state: str, elapsed: str = '', exit_code: str = '') -> None
+```
+
+Fields:
+
+```python
+task_id: str
+state: str
+elapsed: str = ''
+exit_code: str = ''
+```
+
+One array task as SLURM accounts for it.
+
+#### `slurm.ArrayTaskOutcome.ok`
+
+```python
+@property
+ok: bool
+```
+
+*No docstring.*
+
+### `slurm.ArraySummary`
+
+```python
+@dataclass(frozen=True)
+class ArraySummary
+    # constructor: __init__(
+    stage: str,
+    job_id: str,
+    tasks: list[ArrayTaskOutcome] = list(),
+    error: str = '',
+) -> None
+```
+
+Fields:
+
+```python
+stage: str
+job_id: str
+tasks: list[ArrayTaskOutcome] = dataclass_field(default_factory=list)
+error: str = ''
+```
+
+What became of one array stage. ``error`` set means nothing was measured.
+
+#### `slurm.ArraySummary.n_total`
+
+```python
+@property
+n_total: int
+```
+
+*No docstring.*
+
+#### `slurm.ArraySummary.n_ok`
+
+```python
+@property
+n_ok: int
+```
+
+*No docstring.*
+
+#### `slurm.ArraySummary.failures`
+
+```python
+@property
+failures: list[ArrayTaskOutcome]
+```
+
+*No docstring.*
+
+#### `slurm.ArraySummary.states`
+
+```python
+def states() -> dict[str, int]
+```
+
+*No docstring.*
+
+### `slurm.summarise_array_job`
+
+```python
+def summarise_array_job(stage: str, job_id: str, *, timeout: int = 60) -> ArraySummary
+```
+
+Ask ``sacct`` how array *job_id* ended. Never raises.
+
+A failure to *measure* is reported as ``error`` rather than as an empty
+success — "0 tasks, all fine" is the shape of status record this repo keeps
+banning, and on a cluster with no accounting daemon it would be the normal
+output.
+
+**Args:**
+
+- `stage`: The stage the array job ran, recorded in the summary.
+- `job_id`: The SLURM array job id passed to ``sacct -j``.
+- `timeout`: Seconds to wait for ``sacct`` before reporting a timeout error.
+
+## `friendchip.study`
+
+A *study* — the set of experiments that belong together across microscopes.
+
+### `study.STUDY_FILENAME`
+
+```python
+STUDY_FILENAME = 'friendchip_study.json'
+```
+
+### `study.STUDY_MANIFEST_FILENAME`
+
+```python
+STUDY_MANIFEST_FILENAME = '_study_manifest.json'
+```
+
+### `study.STUDY_SCHEMA`
+
+```python
+STUDY_SCHEMA = 1
+```
+
+### `study.RAW_SUFFIXES`
+
+```python
+RAW_SUFFIXES = ('.lif', '.nd2')
+```
+
+### `study.AGGREGATE_INPUTS`
+
+```python
+AGGREGATE_INPUTS = ...
+```
+
+`aggregate` reads `whole_chamber/growth_data.csv`. A pre-scope tree's root `growth_data.csv` is never read, so it is no input: listed, a re-analysed tree that kept it read stale whenever it moved. `unified_explore.py` carries a parity copy (`StudyManifestParityTests`).
+
+### `study.Study`
+
+```python
+@dataclass
+class Study
+    # constructor: __init__(
+    name: str,
+    include: list[str] = list(),
+    exclude: dict[str, str] = dict(),
+    notes: str = '',
+    created: str = '',
+    last_synced: str = '',
+    members_at_last_sync: list[str] = list(),
+) -> None
+```
+
+Fields:
+
+```python
+name: str
+include: list[str] = field(default_factory=list)
+exclude: dict[str, str] = field(default_factory=dict)
+notes: str = ''
+created: str = ''
+last_synced: str = ''
+members_at_last_sync: list[str] = field(default_factory=list)
+```
+
+*No docstring.*
+
+#### `study.Study.to_json`
+
+```python
+def to_json() -> dict[str, Any]
+```
+
+*No docstring.*
+
+### `study.study_path`
+
+```python
+def study_path(study_dir: str | Path) -> Path
+```
+
+*No docstring.*
+
+### `study.load_study`
+
+```python
+def load_study(study_dir: str | Path) -> Study
+```
+
+*No docstring.*
+
+### `study.save_study`
+
+```python
+def save_study(study_dir: str | Path, study: Study) -> Path
+```
+
+*No docstring.*
+
+### `study.Member`
+
+```python
+@dataclass
+class Member
+    # constructor: __init__(
+    experiment_dir: str,
+    date: str,
+    strain_condition: str,
+    microscope: str,
+    analysis_root: str | None,
+    axis: str,
+    excluded_reason: str | None = None,
+) -> None
+```
+
+Fields:
+
+```python
+experiment_dir: str
+date: str
+strain_condition: str
+microscope: str
+analysis_root: str | None
+axis: str
+excluded_reason: str | None = None
+```
+
+*No docstring.*
+
+### `study.raw_files`
+
+```python
+def raw_files(exp_dir: Path) -> list[Path]
+```
+
+*No docstring.*
+
+### `study.has_archive_name`
+
+```python
+def has_archive_name(path: Path) -> bool
+```
+
+Whether a directory's own name marks it as archive or scratch.
+
+The one name rule of a study: ``study sync``, ``study status`` and the study
+builds all leave such a directory out.
+
+**Args:**
+
+- `path`: The directory. Only its last component is read: a name starting with ``.`` or ``_``.
+
+### `study.SKIPPED_BY_NAME`
+
+```python
+SKIPPED_BY_NAME = 'by name'
+```
+
+Why a study build skipped a directory its include globs reached: the two halves of `is_experiment_dir`, the rule ``study status`` asks.
+
+### `study.SKIPPED_NO_EXPERIMENT`
+
+```python
+SKIPPED_NO_EXPERIMENT = 'no experiment'
+```
+
+### `study.study_build_dirs`
+
+```python
+def study_build_dirs(
+    dirs: Iterable[Path],
+    given: Iterable[Path] = (),
+) -> tuple[list[Path], dict[str, str]]
+```
+
+Split a study build's directories into the ones read and the ones skipped.
+
+A study build reads the directories ``study status`` can call members: each
+one `is_experiment_dir` accepts. A directory with an archive name
+(`has_archive_name`) or with a growth table but no config, sample
+sheet or raw file is skipped. One the caller named outside the
+study (``--roots``, a registry file) is kept whatever it holds: the user
+asked for it.
+
+**Args:**
+
+- `dirs`: The resolved directories, in build order.
+- `given`: Directories resolved from the sources other than the study's include globs; never skipped. Compared by physical path.
+
+### `study.study_skip_notes`
+
+```python
+def study_skip_notes(skipped: Mapping[str, str]) -> list[str]
+```
+
+The lines a study build logs for the directories it skipped, one per reason.
+
+**Args:**
+
+- `skipped`: ``{directory: reason}``, as `study_build_dirs` returns it.
+
+### `study.is_experiment_dir`
+
+```python
+def is_experiment_dir(path: Path) -> bool
+```
+
+A directory that holds an experiment: a config, a sample sheet, or raw data.
+
+**Args:**
+
+- `path`: The candidate directory. One whose name starts with ``.`` or ``_`` (archive or scratch) never counts.
+
+### `study.holds_experiment`
+
+```python
+def holds_experiment(path: Path) -> bool
+```
+
+Whether a directory holds a config, a sample sheet or raw data, whatever its name.
+
+The content half of `is_experiment_dir`, for a caller that has already
+settled the name half: ``aggregate`` names an unanalysed member by it.
+
+**Args:**
+
+- `path`: The candidate directory.
+
+### `study.microscope_of`
+
+```python
+def microscope_of(exp_dir: str | Path, config: Mapping[str, Any] | None = None) -> str
+```
+
+The instrument an experiment was imaged on, from the most explicit source.
+
+1. ``experiment.microscope`` in the config (a user can always state it);
+2. a ``Microscope <name>`` segment in the path — the share's own layout;
+3. the raw file's vendor (``.lif`` → Leica, ``.nd2`` → Nikon);
+4. ``""`` — unknown, and left blank rather than guessed.
+
+**Args:**
+
+- `exp_dir`: The experiment directory; its resolved path and its raw files are read.
+- `config`: The experiment's loaded config, for ``experiment.microscope``; None skips that source (the config is not loaded here).
+
+### `study.bound_axis`
+
+```python
+def bound_axis(exp_dir: Path, config: Mapping[str, Any] | None = None) -> str
+```
+
+The factor this experiment groups by: its run's record first, else its config.
+
+**Args:**
+
+- `exp_dir`: The experiment directory; ``Growth_rates_analysis/factors.json`` under it is read first.
+- `config`: The experiment's loaded config, read for ``analysis.factors.group_by`` when the record names none; None loads it from ``exp_dir``.
+
+### `study.describe_member`
+
+```python
+def describe_member(exp_dir: Path, *, excluded_reason: str | None = None) -> Member
+```
+
+*No docstring.*
+
+### `study.study_members`
+
+```python
+def study_members(study: Study, *, with_excluded: bool = False) -> list[Member]
+```
+
+Every experiment directory the registry currently resolves to.
+
+Excluded members are dropped unless ``with_excluded`` — then they are listed
+with their reason, so a status listing can show WHY a date is absent.
+
+**Args:**
+
+- `study`: The loaded study registry; its ``include`` globs and ``exclude`` patterns are expanded on disk.
+- `with_excluded`: Also list the excluded experiments, each carrying its exclusion reason.
+
+### `study.axis_disagreement`
+
+```python
+def axis_disagreement(members: Iterable[Member]) -> dict[str, list[str]]
+```
+
+{axis: [experiment dirs]} when the members bind more than one axis, else {}.
+
+Two experiments that varied DIFFERENT factors cannot share one aggregate
+(`aggregate` refuses them); saying so at sync time is cheaper than at
+aggregate time.
+
+**Args:**
+
+- `members`: The study's members; excluded ones and those with no bound axis are ignored.
+
+### `study.SyncReport`
+
+```python
+@dataclass
+class SyncReport
+    # constructor: __init__(
+    studies_root: str,
+    created: list[str] = list(),
+    updated: list[str] = list(),
+    unchanged: list[str] = list(),
+    includes_added: dict[str, list[str]] = dict(),
+    members_added: dict[str, list[str]] = dict(),
+    members_removed: dict[str, list[str]] = dict(),
+    members_excluded: dict[str, dict[str, str]] = dict(),
+    axis_disagreements: dict[str, dict[str, list[str]]] = dict(),
+    unreadable_roots: list[str] = list(),
+    reconciled_only: list[str] = list(),
+    corpus_includes_added: list[str] = list(),
+    applied: bool = False,
+) -> None
+```
+
+Fields:
+
+```python
+studies_root: str
+created: list[str] = field(default_factory=list)
+updated: list[str] = field(default_factory=list)
+unchanged: list[str] = field(default_factory=list)
+includes_added: dict[str, list[str]] = field(default_factory=dict)
+members_added: dict[str, list[str]] = field(default_factory=dict)
+members_removed: dict[str, list[str]] = field(default_factory=dict)
+members_excluded: dict[str, dict[str, str]] = field(default_factory=dict)  # {pair: {dir: reason}} — members that left the snapshot because the registry now EXCLUDES them. Kept apart from ``members_removed``: a directory still on the share that the person just excluded is not one that vanished, and "vanished" sends the reader hunting for lost data.
+axis_disagreements: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+unreadable_roots: list[str] = field(default_factory=list)  # Instrument roots that could not be listed at all. A registry whose experiments are all missing means something very different depending on this: with every root readable it is a CONFIRMED absence, and with one unreadable it may be an unmounted share. Reported either way, never conflated.
+reconciled_only: list[str] = field(default_factory=list)  # Studies reconciled from their own registry because discovery returned no pair directory for them — the case the pair loop structurally cannot see.
+corpus_includes_added: list[str] = field(default_factory=list)  # Globs added to the corpus study (the root's own registry), for pairs with an experiment it did not reach.
+applied: bool = False
+```
+
+*No docstring.*
+
+#### `study.SyncReport.sources_incomplete`
+
+```python
+@property
+sources_incomplete: bool
+```
+
+True when an absence cannot be confirmed, because a root did not read.
+
+### `study.sync_studies`
+
+```python
+def sync_studies(
+    studies_root: str | Path,
+    instrument_globs: Iterable[str],
+    *,
+    apply: bool = False,
+) -> SyncReport
+```
+
+Create or refresh one study per pair found under the instrument roots.
+
+A registry that exists keeps its exclusions and notes; only ``include``
+grows (a new instrument for a known pair) and the member snapshot moves.
+Nothing is ever removed from a registry by a sync — a member that vanished
+is REPORTED, because a directory that disappeared from the share is a
+question for a person, not a line to drop. ``apply=False`` is a dry run
+that returns the same report without writing.
+
+**The scope is discovery UNION the registries already under the root**, and
+that union is the whole point. Discovery returns a pair only
+when at least one of its experiments is visible, so iterating discovery
+alone means a pair whose LAST date disappeared never reaches the
+vanished-member comparison at all: the command reports success for its
+siblings and says nothing about it — the exact case "a vanished member is
+named" exists for, missed because the pair had no survivor to carry it into
+the loop. The sync test deleted one date while another of the same pair
+survived, so it could not see the zero-survivor boundary.
+
+A registry reached only this way is reconciled, never re-derived: its
+``include`` does not grow (nothing was discovered to add) and its
+exclusions and notes are untouched, which is what keeps a hand-narrowed arm
+(a study split by grouping factor, each arm listing its members) from being
+widened back. And when an
+instrument root could not be listed, the absence is reported as
+unverifiable rather than as data that vanished — an unmounted share must not
+read as a deletion — and ``apply=True`` writes nothing at all: no registry,
+no new include, no snapshot (the report is still filled in).
+
+**Args:**
+
+- `studies_root`: The directory holding one study directory per pair (``~`` is expanded).
+- `instrument_globs`: Glob patterns (``~`` allowed) for the instrument data roots to discover pairs under; a root that cannot be listed is skipped and reported as unreadable.
+- `apply`: Write the registries (none while a source could not be listed); False (the default) is a dry run returning the same report.
+
+### `study.aggregate_fingerprint`
+
+```python
+def aggregate_fingerprint(member: Member) -> dict[str, str]
+```
+
+The two hashes `aggregate` depends on for one member.
+
+**Args:**
+
+- `member`: The study member; its analysis root (else ``<experiment>/Growth_rates_analysis``) is hashed for the content, its config for the parameters.
+
+### `study.aggregate_input_files`
+
+```python
+def aggregate_input_files(root: Path) -> list[Path]
+```
+
+Every file ``aggregate`` reads for one member: ``AGGREGATE_INPUTS``, the
+scope record and each interface scope's table — the
+aggregate carries those rows under ``scope``, so a rerun that changes only an
+interface table must not leave the study 'current'.
+
+Also the data_quality verdict, which the aggregate copies into
+``dq_trustworthy``: unhashed, a re-judged experiment left the CSV CURRENT
+with its old verdict. The warehouse carries the same fix.
+
+**Args:**
+
+- `root`: The member's ``Growth_rates_analysis`` directory. Listed files need not exist.
+
+### `study.database_fingerprint`
+
+```python
+def database_fingerprint(member: Member) -> dict[str, str]
+```
+
+The three hashes `growth-database` depends on for one member.
+
+The third, ``ingest_params_sha256``, covers the config values the ingest
+reads that are no part of an experiment's identity (the dose splits), so
+``params_sha256`` and with it ``experiment_id`` stay as they were.
+
+**Args:**
+
+- `member`: The study member; every file the warehouse ingests from its analysis root (else ``<experiment>/Growth_rates_analysis``) is hashed for the content, its config for the parameters.
+
+### `study.manifest_path`
+
+```python
+def manifest_path(study_dir: str | Path) -> Path
+```
+
+*No docstring.*
+
+### `study.load_manifest`
+
+```python
+def load_manifest(study_dir: str | Path) -> dict[str, Any]
+```
+
+*No docstring.*
+
+### `study.output_kind`
+
+```python
+def output_kind(output_name: str) -> str
+```
+
+Which fingerprint an output's name implies: ``database`` or ``aggregate``.
+
+The KIND decides which files a member is hashed over, and it used to be
+carried only by the two default basenames. ``--out S/custom.duckdb`` then
+fell through to the aggregate fingerprint — the wrong inputs entirely — so
+the suffix is consulted before giving up.
+
+**Args:**
+
+- `output_name`: The output's file name as recorded in the manifest (one of the two default names, or a custom one; a ``.duckdb`` suffix means ``database``, anything else ``aggregate``).
+
+### `study.record_output`
+
+```python
+def record_output(
+    study_dir: str | Path,
+    output_name: str,
+    members: Iterable[Member],
+    *,
+    fingerprints: Mapping[str, Mapping[str, str]] | None = None,
+    output_path: str | Path | None = None,
+) -> Path
+```
+
+Write (or update) the study manifest entry for one output.
+
+``fingerprints`` lets the builder pass hashes it already computed (the
+database ingests every file anyway); otherwise they are derived here with the
+output's own fingerprint function. Only members with an analysis root are
+recorded — an unanalysed member contributed nothing, and `study_status`
+reports it under "not analysed" from the registry, not from here.
+
+``output_path`` is WHERE that output was written, and it exists because the
+name alone is ambiguous. ``--out /elsewhere/<default name>``
+records under the default basename, so without the path it overwrote the
+study's own entry and `study_status` would then certify an OLDER file
+sitting in the study directory as CURRENT, on the strength of a build that
+never touched it. Stored relative to the study directory when it is inside
+one — a study is copied between machines, and an absolute path does not
+survive that. Omitted only by a caller with no path to give; `study_status`
+treats an entry without one as legacy and keeps the old name-only reading.
+
+**Args:**
+
+- `study_dir`: The study directory whose ``_study_manifest.json`` is updated.
+- `output_name`: The output's name, the key of its manifest entry; it also picks the fingerprint kind (see ``output_kind``).
+- `members`: The members the output was built from; excluded and unanalysed ones are not recorded.
+- `fingerprints`: Hashes already computed, keyed by experiment directory; a member missing from it (or None) is fingerprinted here.
+- `output_path`: Where the output was actually written; None records no path (legacy name-only reading).
+
+### `study.OutputStatus`
+
+```python
+@dataclass
+class OutputStatus
+    # constructor: __init__(
+    output: str,
+    exists: bool,
+    recorded: bool,
+    written: str = '',
+    current: list[str] = list(),
+    stale_content: list[str] = list(),
+    stale_params: list[str] = list(),
+    stale_ingest: list[str] = list(),
+    missing: list[str] = list(),
+    new: list[str] = list(),
+    recorded_elsewhere: str = '',
+) -> None
+```
+
+Fields:
+
+```python
+output: str
+exists: bool
+recorded: bool
+written: str = ''
+current: list[str] = field(default_factory=list)
+stale_content: list[str] = field(default_factory=list)
+stale_params: list[str] = field(default_factory=list)
+stale_ingest: list[str] = field(default_factory=list)  # A warehouse member whose ingest-only settings (the dose splits) differ from the build, or whose record predates that digest and cannot say.
+missing: list[str] = field(default_factory=list)
+new: list[str] = field(default_factory=list)
+recorded_elsewhere: str = ''  # Where the recorded build was written, when the entry says AND it is not the file in the study directory — i.e. when the record cannot speak for what is there. Empty in the ordinary case.
+```
+
+*No docstring.*
+
+#### `study.OutputStatus.verdict`
+
+```python
+@property
+verdict: str
+```
+
+*No docstring.*
+
+### `study.StudyStatus`
+
+```python
+@dataclass
+class StudyStatus
+    # constructor: __init__(
+    study_dir: str,
+    name: str,
+    members: list[Member],
+    outputs: list[OutputStatus],
+    axis_disagreement: dict[str, list[str]],
+) -> None
+```
+
+Fields:
+
+```python
+study_dir: str
+name: str
+members: list[Member]
+outputs: list[OutputStatus]
+axis_disagreement: dict[str, list[str]]
+```
+
+*No docstring.*
+
+#### `study.StudyStatus.not_analysed`
+
+```python
+@property
+not_analysed: list[Member]
+```
+
+*No docstring.*
+
+### `study.study_status`
+
+```python
+def study_status(study_dir: str | Path) -> StudyStatus
+```
+
+Re-derive every member's fingerprint and compare with the manifest.
+
+Reads the files each output depends on, so on the share it costs a few
+seconds per member; that is the price of an answer that cannot be stale.
+
+**Args:**
+
+- `study_dir`: The study directory (its registry and ``_study_manifest.json`` are read; nothing is written).
+
+## `friendchip.update_check`
+
+Say when a newer FriendChip release exists.
+
+### `update_check.RELEASES_REPO`
+
+```python
+RELEASES_REPO = 'cxen/FriendChip'
+```
+
+The repository whose releases are checked.
+
+### `update_check.LATEST_RELEASE_API`
+
+```python
+LATEST_RELEASE_API = f'https://api.github.com/repos/{RELEASES_REPO}/releases/latest'
+```
+
+The one request this module makes.
+
+### `update_check.UPDATE_GUIDE_URL`
+
+```python
+UPDATE_GUIDE_URL = f'https://github.com/{RELEASES_REPO}/wiki/Getting-Started#updating'
+```
+
+Where "How to update" points: the wiki's Updating section.
+
+### `update_check.UPDATE_COMMAND`
+
+```python
+UPDATE_COMMAND = 'friendchip self-update'
+```
+
+The command that updates a git install; the notice names it.
+
+### `update_check.USER_AGENT`
+
+```python
+USER_AGENT = f'FriendChip/{__version__}'
+```
+
+The only header sent.
+
+### `update_check.CHECK_TIMEOUT_S`
+
+```python
+CHECK_TIMEOUT_S = 2.0
+```
+
+Seconds the request may take before the check gives up, silently.
+
+### `update_check.CACHE_TTL_S`
+
+```python
+CACHE_TTL_S = 86400
+```
+
+Seconds a recorded answer (or a failed attempt) is reused before asking again.
+
+### `update_check.MAX_RESPONSE_BYTES`
+
+```python
+MAX_RESPONSE_BYTES = 2000000
+```
+
+The most of a response read; a larger one is not a release and is ignored.
+
+### `update_check.MAX_HIGHLIGHTS`
+
+```python
+MAX_HIGHLIGHTS = 8
+```
+
+The most Highlights bullets a notice shows.
+
+### `update_check.MAX_HIGHLIGHTS_CHARS`
+
+```python
+MAX_HIGHLIGHTS_CHARS = 2000
+```
+
+The most characters of Highlights a notice shows, all bullets together.
+
+### `update_check.FALLBACK_LINES`
+
+```python
+FALLBACK_LINES = 3
+```
+
+Lines of the release body shown when it has no Highlights block.
+
+### `update_check.OPT_OUT_ENV`
+
+```python
+OPT_OUT_ENV = 'FRIENDCHIP_NO_UPDATE_CHECK'
+```
+
+Set to ``1`` to turn the check off for this install.
+
+### `update_check.DO_NOT_TRACK_ENV`
+
+```python
+DO_NOT_TRACK_ENV = 'DO_NOT_TRACK'
+```
+
+The cross-tool convention, honoured the same way.
+
+### `update_check.ReleaseInfo`
+
+```python
+@dataclass(frozen=True)
+class ReleaseInfo
+    # constructor: __init__(
+    version: str,
+    url: str,
+    published_at: str,
+    highlights: tuple[str, ...],
+) -> None
+```
+
+Fields:
+
+```python
+version: str
+url: str
+published_at: str
+highlights: tuple[str, ...]
+```
+
+One published release, as the notice shows it.
+
+``url`` is the release's page, built from :data:`RELEASES_REPO` and the
+version, never read from the response.
+
+#### `update_check.ReleaseInfo.changelog_url`
+
+```python
+@property
+changelog_url: str
+```
+
+The whole CHANGELOG at this release's tag.
+
+### `update_check.disabled_reason`
+
+```python
+def disabled_reason() -> str | None
+```
+
+Why the check is off here, or ``None`` when it may run.
+
+Off under ``FRIENDCHIP_NO_UPDATE_CHECK`` or ``DO_NOT_TRACK`` set to anything
+but empty, ``0``, ``false``, ``no`` or ``off``, and inside a SLURM
+allocation. The one gate: nothing reads or writes the cache, starts a thread
+or makes a request while it says no.
+
+### `update_check.cache_path`
+
+```python
+def cache_path() -> Path
+```
+
+The per-user cache: ``~/.cache/friendchip/update_check.json``.
+
+It reads ``HOME`` and nothing else, as the webapp's busy markers do, so every
+shell a user opens finds the same file.
+
+### `update_check.is_newer`
+
+```python
+def is_newer(latest: str, installed: str) -> bool
+```
+
+Whether ``latest`` is a later version than ``installed``.
+
+A version either side cannot be read as (or ``packaging`` cannot be
+imported) is never newer: the notice stays silent rather than guess.
+
+**Args:**
+
+- `latest`: The release's version, e.g. ``0.21.0``.
+- `installed`: The running FriendChip's version.
+
+### `update_check.parse_highlights`
+
+```python
+def parse_highlights(body: str) -> tuple[str, ...]
+```
+
+The short what's-new of a release body, as plain-text lines.
+
+The body's ``### Highlights`` block up to the next heading, one entry per
+bullet (a wrapped bullet's continuation lines joined to it). A body without
+that block gives its first :data:`FALLBACK_LINES` lines of text instead; the
+notice always links the full changelog beside them. At most
+:data:`MAX_HIGHLIGHTS` entries and :data:`MAX_HIGHLIGHTS_CHARS` characters.
+
+**Args:**
+
+- `body`: The release's Markdown body, as GitHub returns it.
+
+### `update_check.latest_release`
+
+```python
+def latest_release() -> ReleaseInfo | None
+```
+
+The latest published release, from the cache, or asked of GitHub when
+the cache is older than :data:`CACHE_TTL_S`.
+
+A failed request keeps the release the cache already held and records the
+attempt, so it is not repeated within the day. ``None`` while the check is
+off (:func:`disabled_reason`) or when no release is known. Never raises.
+
+### `update_check.latest_release_waiting`
+
+```python
+def latest_release_waiting(wait_s: float = CHECK_TIMEOUT_S) -> ReleaseInfo | None
+```
+
+:func:`latest_release`, waited on for at most ``wait_s`` seconds.
+
+For a command whose user asked (``friendchip --version``): the request runs
+in a daemon thread, so a name lookup that hangs past the request's own
+timeout still costs no more than ``wait_s``; past it, the cache's answer.
+
+**Args:**
+
+- `wait_s`: The most seconds to wait for a fresh answer.
+
+### `update_check.notice_line`
+
+```python
+def notice_line(release: ReleaseInfo) -> str
+```
+
+The one line a command prints when ``release`` is newer than this install.
+
+**Args:**
+
+- `release`: The newer release (:func:`available_update`).
+
+### `update_check.start_background_check`
+
+```python
+def start_background_check() -> threading.Thread | None
+```
+
+Refresh the cache from a daemon thread, so nothing waits for it.
+
+Returns the thread, or ``None`` when the check is off or one is already
+running.
+
+### `update_check.available_update`
+
+```python
+def available_update() -> ReleaseInfo | None
+```
+
+The cached release when it is newer than the installed FriendChip.
+
+Reads the cache only; ``None`` while the check is off, when nothing is
+cached, or when the installed version is as new.
+
+### `update_check.dismiss`
+
+```python
+def dismiss(version: str) -> bool
+```
+
+Hide the notice for ``version``; a later release shows it again.
+
+Stored in the same per-user cache. Returns whether it was recorded: never
+while the check is off, nor for a string that is not a version.
+
+**Args:**
+
+- `version`: The release version the user dismissed, e.g. ``0.21.0``.
+
+### `update_check.notice_payload`
+
+```python
+def notice_payload() -> dict[str, Any]
+```
+
+What the webapp's update notice reads (``GET /api/update``).
+
+``enabled`` (false while :func:`disabled_reason` says no, then nothing else
+is filled in), ``installed``, ``checking`` (a background check is still
+running, so ask again shortly), ``dismissed`` (the user hid this version) and
+``update``: ``None``, or the newer release's ``version``, ``published_at``,
+``highlights``, ``changelog_url``, ``release_url`` and ``guide_url``.
