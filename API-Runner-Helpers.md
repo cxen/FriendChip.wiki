@@ -1,6 +1,6 @@
 # API: Runner helpers
 
-*Generated from the source (v1.1.1, commit `v1.1.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.2.0, commit `v1.2.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 The public names of `friendchip.runners._helpers`, by submodule. Each links to its full entry in the Developer reference, which also lists the underscore helpers.
 

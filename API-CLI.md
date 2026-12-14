@@ -1,6 +1,6 @@
 # API: CLI
 
-*Generated from the source (v1.1.1, commit `v1.1.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.2.0, commit `v1.2.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.cli.completion`](#friendchipclicompletion)
 - [`friendchip.cli.describe`](#friendchipclidescribe)
@@ -624,14 +624,6 @@ up_to_date: bool
 
 *No docstring.*
 
-### `cli.self_update.install_root`
-
-```python
-def install_root() -> Path
-```
-
-The repository the running FriendChip was imported from.
-
 ### `cli.self_update.ToolUpdate`
 
 ```python
@@ -755,7 +747,20 @@ def launcher_for(root: Path) -> Path | None
 ```
 
 The installed ``friendchip`` launcher when it names the checkout at ``root``,
-else ``None`` (no launcher, an unreadable one, or one for another install).
+else ``None`` (no launcher, an unreadable one, or one for another install). A
+shared install's is the one beside its checkout.
+
+**Args:**
+
+- `root`: The checkout.
+
+### `cli.self_update.launcher_command`
+
+```python
+def launcher_command(root: Path) -> list[str]
+```
+
+The command that rewrites this install's launcher with its own installer.
 
 **Args:**
 
@@ -785,7 +790,7 @@ environments; 0 when done or already up to date, 1 when refused or a step fails.
 
 **Args:**
 
-- `root`: The checkout (:func:`install_root` from the CLI).
+- `root`: The checkout (:func:`friendchip.io.install.checkout_root` from the CLI).
 - `dry_run`: Fetch and say what would be done; change nothing else.
 
 ### `cli.self_update.self_update_command`

@@ -1,9 +1,10 @@
 # API: IO
 
-*Generated from the source (v1.1.1, commit `v1.1.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.2.0, commit `v1.2.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.io.discovery`](#friendchipiodiscovery)
 - [`friendchip.io.frame_times`](#friendchipioframe_times)
+- [`friendchip.io.install`](#friendchipioinstall)
 - [`friendchip.io.montage_review`](#friendchipiomontage_review)
 - [`friendchip.io.names`](#friendchipionames)
 - [`friendchip.io.scopes`](#friendchipioscopes)
@@ -352,6 +353,93 @@ not straddle recorded and assumed time. ``record`` says which was used.
 - `frames`: The table's absolute frame numbers (array-like, repeats allowed).
 - `frame_minutes`: One position's ``{absolute frame: minutes}``; ``None`` or empty gives the identity axis.
 - `nominal_min`: The configured interval, in minutes; recorded times are divided by it, so ``to_x`` stays in frame units.
+
+## `friendchip.io.install`
+
+Where this FriendChip is installed, and the one way to spell a ``pixi run`` on it.
+
+### `io.install.AS_IS_FLAGS`
+
+```python
+AS_IS_FLAGS = ('--as-is', '-x')
+```
+
+What ``pixi run`` needs on an install this account cannot write.
+
+### `io.install.checkout_root`
+
+```python
+def checkout_root() -> Path
+```
+
+The repository the running FriendChip was imported from.
+
+### `io.install.is_read_only`
+
+```python
+def is_read_only(root: Path) -> bool
+```
+
+Whether this account cannot write the environments of the install at ``root``.
+
+A ``root`` that does not exist is not read-only: nothing is known about it.
+
+**Args:**
+
+- `root`: The checkout, the directory holding ``pixi.toml``.
+
+### `io.install.owner_name`
+
+```python
+def owner_name(path: Path) -> str
+```
+
+The account that owns ``path``, by name, else its numeric id, else "its owner".
+
+**Args:**
+
+- `path`: A file or directory.
+
+### `io.install.shared_prefix`
+
+```python
+def shared_prefix(root: Path) -> Path | None
+```
+
+The directory ``install.sh --shared`` was given, when ``root`` is its checkout.
+
+That install holds its own pixi and launcher beside the checkout
+(``<prefix>/bin/pixi``, ``<prefix>/bin/friendchip``); ``None`` for any other.
+
+**Args:**
+
+- `root`: The checkout.
+
+### `io.install.pixi_run_flags`
+
+```python
+def pixi_run_flags(manifest: Path | None) -> tuple[str, ...]
+```
+
+:data:`AS_IS_FLAGS` when ``manifest``'s install is read-only here, else nothing.
+
+**Args:**
+
+- `manifest`: The install's ``pixi.toml``; ``None`` when pixi is to find it.
+
+### `io.install.pixi_run_argv`
+
+```python
+def pixi_run_argv(manifest: Path | None, env: str, *command: str) -> list[str]
+```
+
+The ``pixi run`` command line that runs ``command`` in ``env``.
+
+**Args:**
+
+- `manifest`: The install's ``pixi.toml``; ``None`` leaves pixi to find it.
+- `env`: The pixi environment.
+- `*command`: The program and its arguments.
 
 ## `friendchip.io.montage_review`
 
