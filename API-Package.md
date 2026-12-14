@@ -1,6 +1,6 @@
 # API: Top-level modules
 
-*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.1, commit `v1.1.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.batch`](#friendchipbatch)
 - [`friendchip.inspect`](#friendchipinspect)
