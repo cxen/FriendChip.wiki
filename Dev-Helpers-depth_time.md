@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.depth_time`
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -143,6 +143,14 @@ MOUTH_MIN_BINS = 2
 ```
 
 Fewest populated bins in the mouth band for a growth edge to be measured.
+
+### `_helpers.NOT_REPORTER_VALUES`
+
+```python
+NOT_REPORTER_VALUES = frozenset({MAP_GROWTH, MAP_EXIT_SPEED})
+```
+
+The values measured from the masks and tracks alone, never a reporter reading: a reporter-only exclusion (``reporter_excluded``) leaves a position's reporter values out of a group median, never these. Every other value is a reporter's (`map_reporter_values`, `map_activity_values`).
 
 ### `_helpers.PEAK_AT_DEEPEST`
 

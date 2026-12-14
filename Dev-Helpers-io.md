@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.io`
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -211,7 +211,7 @@ place the splits side by side.
 
 - `frame`: A table with ``position`` and ``frame`` columns; returned with the two columns added.
 - `exp_dir`: The experiment directory (holding its TIFF root, ``paths.tiff_directory``, default ``Tiff/``).
-- `config`: The member's config (a mapping); its ``growth_analysis.time_between_images_min`` is the fallback interval.
+- `config`: The member's config (a mapping); its ``growth_analysis.time_between_images_min`` is the fallback interval. One that is no interval is read only where a position needs it: that position gets no hours, and the log names the experiment.
 
 ### `_helpers.growth_time_files`
 
@@ -744,7 +744,8 @@ mtime, as in `save_csv_atomic`.
 def updated_or_raw_csv(midap_dir: Path) -> Path
 ```
 
-The cleaned per-cell table, falling back to the raw one when absent.
+The cleaned per-cell table, falling back to the raw one when it is absent
+or a fit of an earlier lineage table (`SplitLineage.updated_or_raw`).
 
 **Args:**
 

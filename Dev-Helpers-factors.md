@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.factors`
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -146,7 +146,7 @@ The ``growth_data.csv`` / aggregate column a STUDY row carries when its own expe
 ### `_helpers.DeclaredExclusionError`
 
 ```python
-class DeclaredExclusionError(ValueError)
+class DeclaredExclusionError(ConfigRefusedError)
 ```
 
 ``growth_analysis.excluded_positions`` cannot be read as written. Raised,
@@ -915,6 +915,8 @@ It takes no ``cm_concentrations.csv`` path: the argument that once carried
 def cell_identity(
     source_dir: Path,
     config: dict | None = None,
+    *,
+    quiet: bool = False,
 ) -> dict[int, dict[str, dict[str, str]]]
 ```
 
@@ -944,6 +946,7 @@ acquired channels, two strains on one channel) is LEFT OUT, never guessed —
 
 - `source_dir`: The experiment's source directory holding the sample sheet. The answer is cached per directory, acquired channels and sheet size and mtime.
 - `config`: The experiment config, or ``None``; ``channels.selected`` (less Phase) are the acquired channels strains are bound to, GFP and mCherry when it names none.
+- `quiet`: True reads the sheet without logging its warnings (`load_factors`), for a verifier whose stage logged them. The answer is the same; a quiet read is not cached, so a later read in the process still says what is wrong with the sheet.
 
 ### `_helpers.cell_identity_record`
 
@@ -1311,7 +1314,11 @@ the declaration, whether or not the stage's rows held that position.
 ### `_helpers.declared_exclusions`
 
 ```python
-def declared_exclusions(config: Mapping[str, Any] | None) -> dict[int, str]
+def declared_exclusions(
+    config: Mapping[str, Any] | None,
+    *,
+    quiet: bool = False,
+) -> dict[int, str]
 ```
 
 THE resolver for ``growth_analysis.excluded_positions``:
@@ -1331,12 +1338,14 @@ typo must not exclude nothing silently). A run's ``--positions`` narrows the
 run, not the experiment, so it is not what the entry is checked against.
 When the file selects none, a position the tree on disk does not hold is
 WARNED about, never refused (`unknown_declared_positions`). An
-entry naming an image cut into chambers excludes each of its chambers that
-has no entry of its own, and the log says so.
+entry naming an image cut into chambers excludes each of its SELECTED
+chambers that has no entry of its own, one selected later included, and the
+log says so; with none of them selected it is refused by the image's name.
 
 **Args:**
 
 - `config`: The experiment config, or ``None`` (nothing excluded); ``growth_analysis.excluded_positions`` is read and checked against the file's ``positions.selected`` when that list is not empty, else against the positions on disk (a warning; no tree, no check).
+- `quiet`: True logs neither note (an image's entry handed to its chambers, a position not on disk), for a VERIFIER whose stage logged them when it ran; a later read in the same process still logs them. What is refused is refused either way.
 
 ### `_helpers.declared_multi_strain`
 
@@ -1468,7 +1477,12 @@ varied drug is a second factor) and must not be the factor itself (else a consta
 ### `_helpers.dose_axis`
 
 ```python
-def dose_axis(source_dir: Path, config: dict | None = None) -> GroupAxis | None
+def dose_axis(
+    source_dir: Path,
+    config: dict | None = None,
+    *,
+    quiet: bool = False,
+) -> GroupAxis | None
 ```
 
 The bound ``dose`` factor, or None when dose-response does not apply.
@@ -1481,6 +1495,7 @@ non-identifiable-fit guards already in the repo.
 
 - `source_dir`: The experiment's source directory holding the sample sheet.
 - `config`: The experiment config, or ``None``; ``analysis.factors.dose`` picks the factor.
+- `quiet`: True logs nothing: neither the sheet's warnings (`load_factors`) nor the line saying a constant dose factor does not apply. For a VERIFIER, whose stage logged them when it ran.
 
 ### `_helpers.dose_splits`
 
@@ -2117,7 +2132,8 @@ ungrouped", the documented behaviour when a dimension is *wholly* absent.
 ``quiet`` keeps the sheet's warnings on ``table.warnings`` without logging
 them: for a SECONDARY read (`growth_channels` asking which channels exist)
 whose stage reports the sheet through its own read, so one stage does not log
-the same per-position warning once per call.
+the same per-position warning once per call. The strain registry's
+lines are not logged either (`load_strains`).
 
 **Args:**
 
@@ -2132,6 +2148,8 @@ the same per-position warning once per call.
 def load_strains(
     source_dir: Path,
     extra_path: Path | None = None,
+    *,
+    quiet: bool = False,
 ) -> dict[str, dict[str, str]]
 ```
 
@@ -2147,6 +2165,7 @@ per variant.
 
 - `source_dir`: The experiment's source directory; ``strains.csv`` is looked for there, then under its ``Growth_rates_analysis/``.
 - `extra_path`: A strain registry file tried before those two; ``None`` uses only the default locations. The first file that exists wins, and an unreadable one gives an empty registry.
+- `quiet`: True logs neither the number of strains loaded nor that the file could not be read: for a secondary read, whose stage logs both through its own (`load_factors`).
 
 ### `_helpers.log_declared_exclusions`
 
@@ -2524,6 +2543,7 @@ def replicate_gate(
     config: Mapping[str, Any] | None,
     *,
     read_sheet: bool = True,
+    quiet: bool = False,
 ) -> ReplicateGate
 ```
 
@@ -2541,6 +2561,7 @@ warns on the console, which `friendchip status --json` must not carry.
 
 - `config`: The experiment config, or ``None``. It supplies the threshold (``growth_analysis.min_cells_per_frame``), the declared exclusions, the dose splits, and the source directory whose identity record (or sample sheet) gives the roles.
 - `read_sheet`: False reads only the identity record, never the live sample sheet (the status read); True also reads the sheet when there is no record and a dose split is declared.
+- `quiet`: True reads the sheet, where ``read_sheet`` lets it, and the declared exclusions without logging their warnings: the same roles and exclusions, so the same gate, for a VERIFIER whose stage logged them when it ran. ``read_sheet=False`` is not that: with no identity record it leaves the roles empty, a different gate from the one the run recorded.
 
 ### `_helpers.replicate_gate_record`
 
@@ -2587,7 +2608,7 @@ never silent. ``log`` is the runner's logger, ``where`` its log prefix.
 **Args:**
 
 - `log`: The runner's logger; both warnings go to it.
-- `where`: The log-line prefix naming the stage (e.g. ``"Depth split"``).
+- `where`: The log-line prefix naming the stage and split, the split worded by `split_log_phrase` (e.g. ``"Depth analysis, split 'starved'"``).
 - `key`: The entry this split is recorded under in *coupled_excluded* and *notes* (the split label, ``"root"`` for an unsplit run).
 - `verdict`: The split's `drop_sparse_channels` verdict (``coupled`` and ``coupling`` are read).
 - `coupled_excluded`: The stage's per-split ``coupled_excluded`` details; mutated, ``coupled_excluded[key]`` set when any row was coupled.

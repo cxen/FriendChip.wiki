@@ -1,6 +1,6 @@
 # API: Runner helpers
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 The public names of `friendchip.runners._helpers`, by submodule. Each links to its full entry in the Developer reference, which also lists the underscore helpers.
 
@@ -89,6 +89,7 @@ Depth x time binning: a value's median per (frame, depth bin), and its group med
 | [`MIN_CELLS_PER_BIN`](Dev-Helpers-depth_time#_helpersmin_cells_per_bin) | Fewest measured cell-frames for one position's (frame, depth bin) median to be shown. |
 | [`MOUTH_BAND_UM`](Dev-Helpers-depth_time#_helpersmouth_band_um) | How deep (µm) the mouth band reaches past the shallowest populated bin of a frame. |
 | [`MOUTH_MIN_BINS`](Dev-Helpers-depth_time#_helpersmouth_min_bins) | Fewest populated bins in the mouth band for a growth edge to be measured. |
+| [`NOT_REPORTER_VALUES`](Dev-Helpers-depth_time#_helpersnot_reporter_values) | The values measured from the masks and tracks alone, never a reporter reading: a reporter-only exclusion (``reporter_excluded``) leaves a position's reporter values out of a group median, never these. |
 | [`PEAK_AT_DEEPEST`](Dev-Helpers-depth_time#_helperspeak_at_deepest) |  |
 | [`PEAK_FOUND`](Dev-Helpers-depth_time#_helperspeak_found) | ``peak_status`` values: a peak inside the measured depth; the maximum is in the deepest populated bin, so the true peak may lie deeper; no populated bin. |
 | [`PEAK_NO_DATA`](Dev-Helpers-depth_time#_helperspeak_no_data) |  |
@@ -120,10 +121,15 @@ Division validation: is a recorded division a real one?
 | Name | Summary |
 |---|---|
 | [`DIVISION_CHECKS`](Dev-Helpers-divisions#_helpersdivision_checks) | `division_check` values carried on each dividing track. |
+| [`DIVISION_COUNT_COLUMNS`](Dev-Helpers-divisions#_helpersdivision_count_columns) | Per-position/level count columns of the validation, summed when pooling. |
+| [`DIVISION_FAIL_COLUMNS`](Dev-Helpers-divisions#_helpersdivision_fail_columns) | The three criteria's per-division fail flags (a verdict's ``division_fail_*``) and the count column each is summed into. |
 | [`DIVISION_LINEAGE_COLUMNS`](Dev-Helpers-divisions#_helpersdivision_lineage_columns) | The lineage-table columns validation reads: the mask label and bounding box of each row, and the daughters each dividing track names. |
 | [`DIVISION_MASK_FILE`](Dev-Helpers-divisions#_helpersdivision_mask_file) | The mask stack the lineage table's ``labelID`` indexes (lineage writes it beside `TRACK_STACK_H5_NAME`). |
 | [`LARGE_DAUGHTER_MIN_SHARE`](Dev-Helpers-divisions#_helperslarge_daughter_min_share) |  |
 | [`SMALL_DAUGHTER_MAX_SHARE`](Dev-Helpers-divisions#_helperssmall_daughter_max_share) | A recorded division whose smaller daughter is under this share of the mother's area and whose larger daughter is at or above `LARGE_DAUGHTER_MIN_SHARE` of it (areas at each daughter's first frame, the mother's at its last) is REPORTED apart, in counts and shares beside the raw and validated ones. |
+| [`division_refusal`](Dev-Helpers-divisions#_helpersdivision_refusal) | Decide, per (channel, level), whether the division metrics may be read. |
+| [`division_validation_counts`](Dev-Helpers-divisions#_helpersdivision_validation_counts) | Validation counts over one group's recorded divisions. |
+| [`pooled_keep_fraction`](Dev-Helpers-divisions#_helperspooled_keep_fraction) | The keep fraction of pooled counts: validated ÷ checked, NaN where none was checked. |
 | [`small_daughter_divisions`](Dev-Helpers-divisions#_helperssmall_daughter_divisions) | The mothers whose recorded division has the small-daughter shape. |
 | [`validate_divisions`](Dev-Helpers-divisions#_helpersvalidate_divisions) | Check every recorded division in one lineage table against its mask stack. |
 
@@ -295,18 +301,23 @@ Per-frame image utilities: TIFF reading, shift-and-crop, ECC stabilisation shift
 | [`DENOISING_METHODS`](Dev-Helpers-imaging#_helpersdenoising_methods) |  |
 | [`DENOISING_METHOD_ALIASES`](Dev-Helpers-imaging#_helpersdenoising_method_aliases) | Accepted spellings for a denoising method, mapped to the canonical key. |
 | [`DenoisedSourceMissing`](Dev-Helpers-imaging#_helpersdenoisedsourcemissing) | A configured denoising's output is not there, but another method's is. |
+| [`PARAMS_SCOPE`](Dev-Helpers-imaging#_helpersparams_scope) |  |
 | [`WAVELET_MODES`](Dev-Helpers-imaging#_helperswavelet_modes) | The thresholding modes the wavelet method runs with: skimage's ``denoise_wavelet`` modes, stated once. |
 | [`configured_denoised_dir`](Dev-Helpers-imaging#_helpersconfigured_denoised_dir) | Where the configured denoising writes (``method`` default ``denoising.method``, with `denoising_params`). |
 | [`denoised_fluorescence_channels`](Dev-Helpers-imaging#_helpersdenoised_fluorescence_channels) | The selected non-Phase channels ``denoising.channels`` denoises (``"*"`` or absent = every selected channel). |
+| [`denoised_geometry_refusal`](Dev-Helpers-imaging#_helpersdenoised_geometry_refusal) | Why a denoised channel set was cut under other geometry than now, or None. |
 | [`denoising_param_refusal`](Dev-Helpers-imaging#_helpersdenoising_param_refusal) | Why the denoising stage cannot use ``params`` for ``method``, or ``None``. |
 | [`denoising_params`](Dev-Helpers-imaging#_helpersdenoising_params) | The parameters ``method`` runs with: ``denoising.params`` for the configured method, else that method's defaults — never another method's tuned values. |
 | [`find_denoised_root`](Dev-Helpers-imaging#_helpersfind_denoised_root) | THE answer to "which denoised tree do I read?". |
 | [`method_directory_name`](Dev-Helpers-imaging#_helpersmethod_directory_name) | The directory one denoising method + its parameters writes under. |
 | [`paint_labels`](Dev-Helpers-imaging#_helperspaint_labels) | An image of ``labels`` with every label id (0 included) replaced by its value. |
 | [`phase_frame_numbers`](Dev-Helpers-imaging#_helpersphase_frame_numbers) | The absolute frame numbers of *pos_dir*'s Phase listing (``[]`` if none). |
+| [`quoted_false_sets_read`](Dev-Helpers-imaging#_helpersquoted_false_sets_read) | ``(switch, channel sets)`` a quoted ``"false"`` wrote where a reader looks. |
+| [`raw_tiffs_refusal`](Dev-Helpers-imaging#_helpersraw_tiffs_refusal) | Why ``pos_name``'s raw TIFFs cannot be read as one image per frame, or ``None``. |
 | [`resolve_denoise_channels`](Dev-Helpers-imaging#_helpersresolve_denoise_channels) | The one door for ``denoising.channels``: ``"*"`` or a list of channel names. |
 | [`resolve_denoising_method`](Dev-Helpers-imaging#_helpersresolve_denoising_method) | The one door for ``denoising.method`` -> a key of :data:`DENOISING_METHODS`. |
 | [`resolve_wavelet_mode`](Dev-Helpers-imaging#_helpersresolve_wavelet_mode) | The wavelet mode ``params`` runs with, a member of `WAVELET_MODES`. |
+| [`rotate_frame`](Dev-Helpers-imaging#_helpersrotate_frame) | *image* turned by *rotation_deg* about its centre, on a canvas of its size. |
 
 ## [`io`](Dev-Helpers-io)
 
@@ -343,7 +354,7 @@ Atomic on-disk I/O for runner outputs: JSON (re-exported from config.store), HDF
 | [`save_tiff_atomic`](Dev-Helpers-io#_helperssave_tiff_atomic) | Write a TIFF that an interrupted run cannot leave half-written. |
 | [`source_track_ids`](Dev-Helpers-io#_helperssource_track_ids) | ``(segment trackID, frame) -> original trackID``, for every RENUMBERED row. |
 | [`stream_csv_atomic`](Dev-Helpers-io#_helpersstream_csv_atomic) | A temp path to stream a CSV into part by part; it replaces ``path`` once. |
-| [`updated_or_raw_csv`](Dev-Helpers-io#_helpersupdated_or_raw_csv) | The cleaned per-cell table, falling back to the raw one when absent. |
+| [`updated_or_raw_csv`](Dev-Helpers-io#_helpersupdated_or_raw_csv) | The cleaned per-cell table, falling back to the raw one when it is absent or a fit of an earlier lineage table (`SplitLineage.updated_or_raw`). |
 | [`window_stack`](Dev-Helpers-io#_helperswindow_stack) | The planes of a stack a reader of this handle keeps, and their frame index. |
 
 ## [`lineage_outputs`](Dev-Helpers-lineage_outputs)
@@ -354,6 +365,7 @@ The one door to a split's lineage outputs: (position, channel, split) -> its fil
 |---|---|
 | [`MASK_STACK_H5_NAME`](Dev-Helpers-lineage_outputs#_helpersmask_stack_h5_name) | The mask stack the lineage table's ``labelID`` indexes (lineage writes it beside `TRACK_STACK_H5_NAME`). |
 | [`PROXIMITY_FINGERPRINTED`](Dev-Helpers-lineage_outputs#_helpersproximity_fingerprinted) | Set in an interface scope's split record once its inputs also fingerprint each channel's proximity table, which the interface cell-frame selection reads (`split_input_files` with ``proximity``). |
+| [`RETRACK_ADVICE`](Dev-Helpers-lineage_outputs#_helpersretrack_advice) | The advice for a split declared outside the frames a whole-movie tree was tracked over: no cut can supply frames the movie lacks, so growth_analysis refuses to cut it, and only a re-tracked movie holds them. |
 | [`SPLIT_CUT_RECORD_NAME`](Dev-Helpers-lineage_outputs#_helperssplit_cut_record_name) | Written last into a split's cut folder: the window its tables were cut to and the rule that cut them. |
 | [`SPLIT_CUT_RULE`](Dev-Helpers-lineage_outputs#_helperssplit_cut_rule) | The cut rule's name in that record: rule P, a split's statistics from its own frames only. |
 | [`SplitLineage`](Dev-Helpers-lineage_outputs#_helperssplitlineage) | One (position, channel, split)'s lineage outputs. |
@@ -365,6 +377,7 @@ The one door to a split's lineage outputs: (position, channel, split) -> its fil
 | [`split_cut_record`](Dev-Helpers-lineage_outputs#_helperssplit_cut_record) | The record a split's cut folder gets, last (`SPLIT_CUT_RECORD_NAME`). |
 | [`split_input_files`](Dev-Helpers-lineage_outputs#_helperssplit_input_files) | The lineage files one split reads, for its job record: run and verify alike. |
 | [`split_lineage`](Dev-Helpers-lineage_outputs#_helperssplit_lineage) | The lineage outputs of one (position, channel, split), or ``None``. |
+| [`window_outside_span`](Dev-Helpers-lineage_outputs#_helperswindow_outside_span) | Whether a split's window lies outside a whole-movie tree's tracked span. |
 | [`window_planes`](Dev-Helpers-lineage_outputs#_helperswindow_planes) | The stack planes a reader that walks every plane may use for this handle. |
 
 ## [`parallel`](Dev-Helpers-parallel)
@@ -451,6 +464,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`CONFIG_CHOICES`](Dev-Helpers-scope#_helpersconfig_choices) | The valid values of each enumerated config key a stage reads, stated ONCE: the stage resolves through `config_choice`, and the webapp's save path imports the same set. |
 | [`CULTURE_COLOURS`](Dev-Helpers-scope#_helpersculture_colours) | COLOUR FOLLOWS THE CELL TYPE: the built-in "Culture type -> colour" table, keyed by the sheet's Culture word (folded to `prototroph` / `auxotroph` where it names one). |
 | [`ChannelPalette`](Dev-Helpers-scope#_helperschannelpalette) | Channel -> colour (a plain ``dict`` to every reader) that also carries each channel's LEGEND label, so a figure handed only the colour map can name the cell type its colour stands for — `channel_legend`. |
+| [`ConfigRefusedError`](Dev-Helpers-scope#_helpersconfigrefusederror) | A config value every reader refuses, named in the message. |
 | [`DEFAULT_CHAMBER_DEPTH_UM`](Dev-Helpers-scope#_helpersdefault_chamber_depth_um) | Nominal chamber depth (µm) when ``chamber.chamber_depth_microns`` is unset. |
 | [`DEFAULT_DISTANCES_MICRONS`](Dev-Helpers-scope#_helpersdefault_distances_microns) | The partner distances (µm) the proximity measurements answer for, absent any config. |
 | [`DEFAULT_FLUOR_CHANNELS`](Dev-Helpers-scope#_helpersdefault_fluor_channels) | The two fluorescence channels every growth analysis defaults to. |
@@ -490,15 +504,17 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`RADIUS_ANALYSIS_DIR`](Dev-Helpers-scope#_helpersradius_analysis_dir) | growth_radius_analysis output roots under Growth_rates_analysis/. |
 | [`RAW_LINEAGE_CSV_NAME`](Dev-Helpers-scope#_helpersraw_lineage_csv_name) | The per-channel table the lineage stage writes, before growth_analysis adds its rates (`LINEAGE_CSV_NAME` is that table plus the rates). |
 | [`RENDERER_SLOTS`](Dev-Helpers-scope#_helpersrenderer_slots) | The two-panel renderer's slots (growth_movies' movies, growth_analysis's per-position histograms, growth_radius_movies' interface movies): a DRAW ORDER and nothing else — slot A's cells are drawn over slot B's. |
-| [`REPORTER_BACKGROUNDS`](Dev-Helpers-scope#_helpersreporter_backgrounds) | The backgrounds a reporter's cell reading can be taken against, all measured by lineage and none chosen here: ``gap`` is the median of the in-crop pixels no segmented cell covers, one number per frame (it collects neighbours' light, so it errs high and rises with the signal); ``outside`` is the uncropped frame beyond the crop rectangle, one number per frame (it misses whatever fills the chamber); ``local`` is per cell, the mean of the cell-free pixels in a box around it, so a field that varies across the chamber is not read as expression. |
+| [`REPORTER_BACKGROUNDS`](Dev-Helpers-scope#_helpersreporter_backgrounds) | The backgrounds a reporter's cell reading can be taken against, all measured by lineage and none chosen here: ``gap`` is the median of the in-crop pixels no segmented cell covers, one number per frame (it collects neighbours' light, so it errs high and rises with the signal); ``outside`` is the uncropped frame beyond the crop rectangle, one number per frame (it misses whatever fills the chamber); ``local`` is per cell, the mean of the cell-free pixels in a box around it, so a field that varies across the chamber is not read as expression (it takes in a bright cluster's own light, so it reads a clustered bright cell low); ``band`` is per cell, the median of the cell-free in-chamber pixels in a band of chamber depth centred on the cell, across the chamber, which follows the field without being carried by one cluster. |
 | [`ROLE_NOT_DECLARED`](Dev-Helpers-scope#_helpersrole_not_declared) | What a channel the sample sheet does not bind to a role is called on a figure: its fluorophore and this, never a guessed role. |
 | [`SEGMENTATION_DIR_NAME`](Dev-Helpers-scope#_helperssegmentation_dir_name) |  |
+| [`SHARED_DISTURBANCE_SHARE_COLUMN`](Dev-Helpers-scope#_helpersshared_disturbance_share_column) | growth_data.csv: the share of the row's windows that hold a shared disturbance, a frame where at least `DISTURBANCE_SHARE` of the positions jumped at once (`timeline.shared_disturbances`). |
 | [`SKIP_CELL_PROPS_KEY`](Dev-Helpers-scope#_helpersskip_cell_props_key) | The lineage setting that leaves the per-cell size, shape and intensity columns out of the lineage tables. |
 | [`ScopedTableInAnalysisRoot`](Dev-Helpers-scope#_helpersscopedtableinanalysisroot) | A table with a ``scope`` column was given by path where its per-scope output would land in an experiment's ``<scope>/`` directories; nothing was written or removed. |
 | [`TRACKING_DIR_NAME`](Dev-Helpers-scope#_helperstracking_dir_name) |  |
 | [`TRACKING_OUTPUT_DIR`](Dev-Helpers-scope#_helperstracking_output_dir) | Tracking's own output directory under a channel dir (spelled once; scope re-exports). |
 | [`UnscopedTableInAnalysisRoot`](Dev-Helpers-scope#_helpersunscopedtableinanalysisroot) | A scope-less table was given by path where its output would land in an experiment's analysis directory; nothing was written or removed. |
 | [`WHOLE_CHANNEL_BIOMASS_METRIC`](Dev-Helpers-scope#_helperswhole_channel_biomass_metric) | growth_data.csv columns the rate is published with: the rate, the drift of the mean cell size that separates it from the biomass rate, and that size at the two ends of the split so a reader sees what the drift was. |
+| [`WITHOUT_SHARED_DISTURBANCE`](Dev-Helpers-scope#_helperswithout_shared_disturbance) | ``{headline rate: the same rate without those windows}``, the sensitivity beside it; like `BIOMASS_WEIGHTED_METRICS`, no stage fits or tests these. |
 | [`accessory_masks_not_needed`](Dev-Helpers-scope#_helpersaccessory_masks_not_needed) | Why no stage needs this run's masks, or `None` when one does. |
 | [`analysis_positions`](Dev-Helpers-scope#_helpersanalysis_positions) | The tracked positions an analysis reads: ``positions.selected`` (which ``--positions`` sets for one run) narrows the tracked tree. |
 | [`biomass_weighted_gaps`](Dev-Helpers-scope#_helpersbiomass_weighted_gaps) | Long table of reported vs biomass-weighted per position x channel x split. |
@@ -523,6 +539,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`config_switch`](Dev-Helpers-scope#_helpersconfig_switch) | The value of the true/false config key ``key``, or a refusal. |
 | [`configured_growth_channels`](Dev-Helpers-scope#_helpersconfigured_growth_channels) | `growth_channels` from the CONFIG alone, before the sample sheet narrows it. |
 | [`crop_stab_geometry_refusal`](Dev-Helpers-scope#_helperscrop_stab_geometry_refusal) | Check a position's crop/stab rectangles where a stage APPLIES them. |
+| [`declared_interval_min`](Dev-Helpers-scope#_helpersdeclared_interval_min) | ``<section>.time_between_images_min`` in minutes, or None when it is unset. |
 | [`depth_axis_label`](Dev-Helpers-scope#_helpersdepth_axis_label) | The one wording for a depth axis or column: zero is the true opening, and the offset that places it there assumes the nominal chamber depth. |
 | [`depth_offset_um`](Dev-Helpers-scope#_helpersdepth_offset_um) | How far the imaged opening edge sits inside the true chamber mouth (µm): ``chamber_depth_um − crop_height_px × pixel_size_um``. |
 | [`display_position`](Dev-Helpers-scope#_helpersdisplay_position) | How a position is shown: its name (``Pos02-02`` for a chamber). |
@@ -544,11 +561,13 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`flux_line_image_row`](Dev-Helpers-scope#_helpersflux_line_image_row) | The image row growth_of's flux line sits on, or None when there is none to draw: no resolved opening, or a fraction of 0 (the ROI-edge form). |
 | [`force_recompute`](Dev-Helpers-scope#_helpersforce_recompute) | True when the user asked for a full recompute (``--force``). |
 | [`forget_sheet_narrowing`](Dev-Helpers-scope#_helpersforget_sheet_narrowing) | Let the next stage state its sheet-declared channel skip again. |
+| [`frame_interval_min`](Dev-Helpers-scope#_helpersframe_interval_min) | The nominal minutes between frames: ``growth_analysis.time_between_images_min``, or its default when unset (`declared_interval_min`, which refuses a bad value). |
 | [`frame_pair_stride`](Dev-Helpers-scope#_helpersframe_pair_stride) | The frame step one flow pair spans: the DOMINANT step of a frame list. |
 | [`frame_runs`](Dev-Helpers-scope#_helpersframe_runs) | Sorted frame numbers folded into inclusive ``[first, last]`` runs, the shape the export record and the identity records store frame sets in. |
 | [`growth_channels`](Dev-Helpers-scope#_helpersgrowth_channels) | The ONE door for "which channels does a growth analysis read tables under". |
 | [`growth_of_geometry`](Dev-Helpers-scope#_helpersgrowth_of_geometry) | THE reading of ``growth_of``'s geometry keys, for run, verify and figures. |
 | [`identity_table`](Dev-Helpers-scope#_helpersidentity_table) | ``{channel: {label, partner_label, color}}`` for one chamber's cells. |
+| [`interface_scope_gaps`](Dev-Helpers-scope#_helpersinterface_scope_gaps) | What a stage's interface scopes lack because of how ``growth_analysis`` last ran, as one sentence per gap for its message; empty when nothing is missing. |
 | [`interface_thresholds`](Dev-Helpers-scope#_helpersinterface_thresholds) | ``{distance µm: cut}`` — ``partner_fraction_<R>um >= cut`` puts a cell-frame in ``interface_<R>um``. |
 | [`is_analysis_root`](Dev-Helpers-scope#_helpersis_analysis_root) | Is ``directory`` one experiment's analysis directory: named as one, holding growth_analysis's scope record, or holding a scope's growth table. |
 | [`kept_split_tokens`](Dev-Helpers-scope#_helperskept_split_tokens) | ``(tokens, root_kept)``: the split folders a reader takes one stage's per-split outputs from, and whether it takes the unsplit run's flat files; ``None`` when ``splits.split_ranges`` declares no split, so every folder is read. |
@@ -592,7 +611,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`source_position_number`](Dev-Helpers-scope#_helperssource_position_number) | `source_position` for a position number: a chamber's acquired number. |
 | [`split_left_uncut`](Dev-Helpers-scope#_helperssplit_left_uncut) | Whether ``growth_analysis.selected_splits`` leaves ``split`` out. |
 | [`split_range_for_token`](Dev-Helpers-scope#_helperssplit_range_for_token) | The configured ``(start, end)`` frames of one split token, or ``None``. |
-| [`stale_cut_refusal`](Dev-Helpers-scope#_helpersstale_cut_refusal) | Why a stage cannot read these split cuts, or ``None``: every stale one named. |
+| [`stale_cut_refusal`](Dev-Helpers-scope#_helpersstale_cut_refusal) | Why a stage cannot read these splits' growth tables, or ``None``: every stale one named, a split's cut and, on a channel that is not cut, a fitted table. |
 | [`study_type_colours`](Dev-Helpers-scope#_helpersstudy_type_colours) | Cell type -> colour for a figure that pools several experiments. |
 | [`style_or_blank`](Dev-Helpers-scope#_helpersstyle_or_blank) | *expt_config* itself, or ``""`` when nothing resolved. |
 | [`table_position_selection`](Dev-Helpers-scope#_helperstable_position_selection) | `analysis_positions`' twin for a stage that reads a table's rows (a scope's ``growth_data.csv``) instead of the tracked tree: ``positions.selected`` (which ``--positions`` sets for one run) narrows the positions the table holds, and "narrowed" means a position of the TABLE is left out. |
@@ -604,6 +623,21 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`with_chambers`](Dev-Helpers-scope#_helperswith_chambers) | ``names`` with each image that has chambers replaced by its chambers. |
 | [`with_figure_colours`](Dev-Helpers-scope#_helperswith_figure_colours) | *style* carrying *source*'s figure colours (`ExperimentStyle.figure_colours`). |
 | [`with_position_label`](Dev-Helpers-scope#_helperswith_position_label) | ``df`` with `POSITION_LABEL_COLUMN` right after its integer ``column``. |
+| [`without_position_prefix`](Dev-Helpers-scope#_helperswithout_position_prefix) | ``text`` without the position a refusal begins with, for a line that names it. |
+
+## [`split_resume`](Dev-Helpers-split_resume)
+
+What the stages that resume split by split share ([INV-21]).
+
+| Name | Summary |
+|---|---|
+| [`channel_styles`](Dev-Helpers-split_resume#_helperschannel_styles) | ``{group: [colour, name]}``, as the figures draw each channel or cell type. |
+| [`kept_warnings`](Dev-Helpers-split_resume#_helperskept_warnings) | Collect the text of every warning ``log`` gives on this thread, for the record of the split being analysed: a later run that keeps it repeats them. |
+| [`shown_names`](Dev-Helpers-split_resume#_helpersshown_names) | ``{PosNN: the name a figure shows}`` for the positions that have one of their own (a chamber's). |
+| [`split_rate_tables`](Dev-Helpers-split_resume#_helperssplit_rate_tables) | One split's fitted lineage tables, by (position number, channel); a pair without one is absent. |
+| [`split_record_decision`](Dev-Helpers-split_resume#_helperssplit_record_decision) | Is the record in one split's directory the one a run would write now? |
+| [`split_view_params`](Dev-Helpers-split_resume#_helperssplit_view_params) | What one split's positions, tables, levels, names, colours, chambers and gate resolve to: the part of its record a stage that reads the lineage tables per level shares with its siblings. |
+| [`splits_preview`](Dev-Helpers-split_resume#_helperssplits_preview) | The count ``friendchip plan`` shows for a stage that resumes by split. |
 
 ## [`stats`](Dev-Helpers-stats)
 
@@ -623,8 +657,25 @@ Where a timelapse's medium switched, and where each stretch of it is steady.
 
 | Name | Summary |
 |---|---|
+| [`NOT_ASSESSED`](Dev-Helpers-timeline#_helpersnot_assessed) | The column's value on a window of a movie no disturbance could be looked for in: never a blank, which says the search ran and found none. |
+| [`SHARED_DISTURBANCE_COLUMN`](Dev-Helpers-timeline#_helpersshared_disturbance_column) | The column of the fitted lineage table naming the shared disturbances a row's fit window holds (``40`` or ``40;41``). |
+| [`SHARED_DISTURBANCE_NOTE`](Dev-Helpers-timeline#_helpersshared_disturbance_note) | What a shared disturbance is and is not, in the one wording the figures, the verdict and ``friendchip status`` carry. |
+| [`SHARED_DISTURBANCE_RECORD_NAME`](Dev-Helpers-timeline#_helpersshared_disturbance_record_name) | growth_analysis's record of the shared disturbances it labelled the windows with, at the root of its output directory. |
+| [`current_shared_disturbances`](Dev-Helpers-timeline#_helperscurrent_shared_disturbances) | The record in *analysis_dir* when it still answers for the tables there now: the same positions, reporters and rule, every table unchanged ([INV-21]). |
+| [`disturbance_rule`](Dev-Helpers-timeline#_helpersdisturbance_rule) | The constants `shared_disturbances` decides by: part of the key a growth fit and the record are current under, so a changed rule labels again. |
+| [`disturbances_held`](Dev-Helpers-timeline#_helpersdisturbances_held) | For each run of *window_len* consecutive rows of one track, the disturbed frames it holds. |
+| [`disturbed_window_summaries`](Dev-Helpers-timeline#_helpersdisturbed_window_summaries) | How many growth windows hold a shared disturbance, for the stage message and ``status``: one line saying what is counted, one per split that has any. |
 | [`draw_switch_figure`](Dev-Helpers-timeline#_helpersdraw_switch_figure) | ``data_quality_medium_switch``: the traces the switch detector read. |
+| [`find_shared_disturbances`](Dev-Helpers-timeline#_helpersfind_shared_disturbances) | Look for the movie's shared disturbances in the tables lineage wrote: the record growth_analysis labels its windows by. |
+| [`frames_inside`](Dev-Helpers-timeline#_helpersframes_inside) | The disturbed frames a growth window inside *window* could hold: the jump at frame f is the step from f-1 to f, so both must lie in it. |
+| [`frames_text`](Dev-Helpers-timeline#_helpersframes_text) | ``frame 40`` or ``frames 40, 41``, as the figures and ``status`` name them. |
+| [`label_state`](Dev-Helpers-timeline#_helperslabel_state) | ``(assessed, holds one)`` per row of `SHARED_DISTURBANCE_COLUMN`, as two boolean Series: the one reading of the column. |
 | [`measure_timeline`](Dev-Helpers-timeline#_helpersmeasure_timeline) | The whole-movie switch and steady-state measurement over *positions*. |
+| [`movie_split_order`](Dev-Helpers-timeline#_helpersmovie_split_order) | ``(the splits read, the stale tracking folders left alone)`` of every split the movie holds, whatever a stage's ``selected_splits`` leaves out: one answer for `data_quality` and the search for shared disturbances. |
+| [`read_shared_disturbances`](Dev-Helpers-timeline#_helpersread_shared_disturbances) | growth_analysis's record of the shared disturbances, or None when there is none to read (a tree analysed before it existed). |
+| [`recorded_disturbed_frames`](Dev-Helpers-timeline#_helpersrecorded_disturbed_frames) | The shared disturbances' frames a figure may shade: the recorded ones, and none without a record or when nobody could look. |
+| [`shared_disturbance_record_path`](Dev-Helpers-timeline#_helpersshared_disturbance_record_path) | Where growth_analysis records the shared disturbances it labelled by: the one locator its readers use. |
+| [`switch_cohort_summaries`](Dev-Helpers-timeline#_helpersswitch_cohort_summaries) | One line per declared switch with both rates of at least one channel. |
 | [`switch_summary`](Dev-Helpers-timeline#_helpersswitch_summary) | One line on the medium switch, for the stage message and ``status``. |
 | [`window_summaries`](Dev-Helpers-timeline#_helperswindow_summaries) | One line per declared analysis window against the steady intervals. |
 

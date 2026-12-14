@@ -1,6 +1,6 @@
 # API: Stages
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.stages.base`](#friendchipstagesbase)
 - [`friendchip.stages.registry`](#friendchipstagesregistry)
@@ -427,7 +427,7 @@ Call the stage's verify function and update the checkpoint without re-running.
 
 - `config`: The experiment config, passed to the runner's ``verify_outputs`` (or ``verify_<stage>_outputs``); the stage report is written under its ``source_directory``.
 - `stage_name`: A registered stage name. A stage whose runner has no verify function returns rc=2 without writing anything.
-- `test`: Passed on as ``test=`` when the runner's verify function takes it (test-mode outputs under ``Verifications/``); otherwise the same verification runs. When ``True`` the stage report is not written. Otherwise it is written by ``write_verification_result``, which keeps what the run that made the outputs recorded: when it ran and its ``process`` block always, its details only when it succeeded.
+- `test`: Passed on as ``test=`` when the runner's verify function takes it (test-mode outputs under ``Verifications/``); otherwise the same verification runs. When ``True`` the stage report is not written. Otherwise it is written by ``write_verification_result``, which keeps what the run that made the outputs recorded: when it ran and its ``process`` block always, its details when it succeeded or when the report is a skip (``skipped``), whose details stay through failed verifications too. A verification the config refuses (a switch that is neither true nor false, an unreadable exclusion) judged no output: rc=1 with the refusal in the message, and no report is written.
 
 ## `friendchip.stages.reports`
 
@@ -588,6 +588,14 @@ def write_stage_result(
 
 *No docstring.*
 
+### `stages.reports.RUN_RECORDED_NO_DETAILS`
+
+```python
+RUN_RECORDED_NO_DETAILS = 'run_recorded_no_details'
+```
+
+The ``details`` key a verification writes beside its own when the run it keeps from succeeded and recorded no details at all, so the record is never read as one whose run's details a failed verify dropped (for the declaration stages such a run is a skip from before skips said so). A later verify carries it; a re-run writes its own details.
+
 ### `stages.reports.write_verification_result`
 
 ```python
@@ -611,12 +619,17 @@ return code, the checkpoint, ``details["verification"]``) and its own time
   detail the run wrote (``declared_excluded``, ``coupled_excluded``,
   ``skipped``, ...), with the new ``verification`` in place of the old.
   Keys are carried as present or absent, so an empty record stays empty and
-  a missing one stays missing;
+  a missing one stays missing. A run that recorded no details at all (a
+  skip from before skips said so) is marked ``RUN_RECORDED_NO_DETAILS``
+  beside the verification, so the record is not read as one whose run's
+  details were lost;
 - after a run that FAILED (a non-zero return code; a failed verification
   reads the same): ``ran_at``, ``outputs_changed_at`` and ``process``. The
   outputs on disk are no newer than that record. Its details are not
   carried: nothing vouches for the declaration all the outputs were made
-  under;
+  under. The one exception is a failed verification of a SKIP (``skipped``
+  in its details): the run applied no declaration and wrote no output, so
+  its details are carried and the record still says it was a skip;
 - after a run that never FINISHED (``return_code: null``: killed, or a start
   record left by a restart): ``ran_at`` and ``process`` of that start
   record. ``outputs_changed_at`` is the one value NOT kept: a start record
@@ -712,19 +725,32 @@ no row, neither its ``not run`` nor the report of a run that did nothing.
 def stage_status(config: Mapping[str, Any], stage: str) -> dict[str, Any]
 ```
 
-One stage's status row — the same classification `friendchip status` prints.
+One stage's status row — the same row `friendchip status` prints.
 
-Reads the whole-stage report (new location, else legacy) and answers with
-``status`` in {ok, partial, failed, never finished, running, unknown, not run}
-plus the record's ``return_code`` / ``message`` / ``updated_at``. This is the
-ONE door for "did this stage finish?" — a caller that reads ``return_code``
-itself misses the start record (``null`` while running) and the ``partial``
-checkpoint (rc 0 by decision), which is how a batch driver came to launch
-seven exports at once on 2026-08-30.
+Folds the whole-stage report (new location, else legacy) and every
+``--positions`` shard exactly as `read_stage_reports` does, and
+answers with ``status`` in {ok, partial, failed, never finished, running,
+unknown, not run} plus the row's ``return_code`` / ``message`` /
+``updated_at``. This is the ONE door for "did this stage finish?" — a caller
+that reads ``return_code`` itself misses the start record (``null`` while
+running) and the ``partial`` checkpoint (rc 0 by decision), which is how a
+batch driver came to launch seven exports at once on 2026-08-30; and one
+that reads the whole-stage report alone misses a ``--positions`` re-run that
+failed after it.
+
+Three keys say what the row speaks for, beside the status row's own:
+``whole_report`` (a whole-stage report is on record, so every position the
+stage ran over is accounted for) and ``coverage_known`` (that, or the
+config's ``positions.selected`` names the positions; with neither, a row of
+shards alone counts only the positions it saw, and its ``ok`` is no
+whole-stage ``ok``), and ``whole_row`` (the whole-stage report's own row,
+unfolded; None with no such report). The row's ``unfinished_elsewhere`` names
+the other hosts whose unfinished shards are all that keeps a whole-stage
+``ok`` from being the answer.
 
 **Args:**
 
-- `config`: The experiment config; its ``source_directory`` is read, and for a run the config switched off, the switch now: switched on since, it reads ``not run``. An unset directory or an unreadable report gives ``not run``.
+- `config`: The experiment config; its ``source_directory`` is read, ``positions.selected`` as the positions the shards are counted against, and for a run the config switched off, the switch now: switched on since, it reads ``not run``. An unset directory or no readable report gives ``not run``.
 - `stage`: The stage name, as the report file is named (``segmentation``).
 
 ### `stages.reports.STAGE_CONSUMES`
@@ -732,6 +758,47 @@ seven exports at once on 2026-08-30.
 ```python
 STAGE_CONSUMES: dict[str, tuple[str, ...]] = ...
 ```
+
+### `stages.reports.MOVIES_CELL_PAINT_SETTING`
+
+```python
+MOVIES_CELL_PAINT_SETTING = 'movies.channels.*.paint'
+```
+
+The enumerated setting that turns the movies' cell paint on: a channel of ``movies.channels`` whose ``paint`` is ``cell``.
+
+### `stages.reports.CELL_PAINTED_CHANNELS`
+
+```python
+CELL_PAINTED_CHANNELS = 'cell_painted_channels'
+```
+
+The movies report's ``details`` key naming the channels the render painted per cell (always present on a run that wrote a movie, possibly empty).
+
+### `stages.reports.CONDITIONAL_CONSUMES`
+
+```python
+CONDITIONAL_CONSUMES: dict[str, dict[str, str]] = ...
+```
+
+Edges a setting turns on, beside the static `STAGE_CONSUMES`: ``{stage: {upstream: setting}}``, the read happening only where the setting (a key of `_READ_CONDITIONS`) says so for this config. Status reads them with the experiment's config (`consumer_map`); without one, only the static map stands. Every stage here is outside the registry, so `friendchip describe --json` (each registry stage's ``reads``) is the static map whole.
+
+### `stages.reports.consumer_map`
+
+```python
+def consumer_map(config: Mapping[str, Any] | None = None) -> dict[str, tuple[str, ...]]
+```
+
+``{stage: (upstream, ...)}``: the stages each stage reads, for this config.
+
+The static `STAGE_CONSUMES`, plus each edge of `CONDITIONAL_CONSUMES` whose
+setting turns the read on in ``config``. REPORTING ONLY ([INV-21]): status
+reads it to say which records outlived their inputs, and nothing decides work
+from it.
+
+**Args:**
+
+- `config`: The experiment config the conditional edges are judged on; `None` gives the static map alone.
 
 ### `stages.reports.DECLARATION_STAGES`
 
@@ -767,9 +834,12 @@ def declaration_status(
 ```
 
 The experiment's declared exclusions, and which successful
-stage last ran under a DIFFERENT declaration — its report names another set
-(or none), so its level statistics still include a chamber the user has
-since excluded, or leave out one they have restored.
+stage last ran under a DIFFERENT declaration — a report on record names
+another set (or none), so its level statistics still include a chamber the
+user has since excluded, or leave out one they have restored. The reports on
+record are those its status row folds (`_reports_on_record`): the
+whole-stage report and every ``--positions`` shard written after it, each
+judged; the first that differs is the one named.
 
 ``{"declared": {"Pos02": reason}, "error": "", "stale": [(stage, ran_under)],
 "coupled_stale": [stage], "reporter_declared": {"Pos10": reason},
@@ -781,10 +851,12 @@ experiment (a prototroph + auxotroph pair is bound and a dose split declared):
 their report lacks ``details["coupled_excluded"]``, so their level
 statistics still hold a chamber whose partner is below the gate. A report is
 read, never a decision made from it ([INV-21]); a stage that skipped
-(``details.skipped``) applied nothing and is not judged. ``details_lost``
+(``details.skipped``, or a report with empty details: a skip from before
+skips said so, ``RUN_RECORDED_NO_DETAILS`` once a verify has passed it)
+applied nothing and is not judged. ``details_lost``
 names the stages whose report holds nothing but a verification: a
 verification that failed after the run, then one that passed, leaves the
-run's details behind (`write_verification_report`), so which gates the run
+run's details behind (`write_verification_result`), so which gates the run
 applied cannot be read; such a stage is not judged as stale for any gate,
 which would name a cause status cannot know.
 
@@ -909,12 +981,15 @@ data_quality rewrites it. Never raises; ``None`` when there is nothing to say.
 ### `stages.reports.suspect_downstream`
 
 ```python
-def suspect_downstream(rows: list[dict[str, Any]]) -> list[tuple[str, str]]
+def suspect_downstream(
+    rows: list[dict[str, Any]],
+    config: Mapping[str, Any] | None = None,
+) -> list[tuple[str, str]]
 ```
 
 Stages reporting success whose INPUT stage did not complete.
 
-Returns ``(stage, blocking_stage)`` pairs from ``STAGE_CONSUMES`` — a real
+Returns ``(stage, blocking_stage)`` pairs from `consumer_map` — a real
 consumer map, not pipeline order. This is the check that was missing on
 2026-08-06, when growth_radius_movies would have run on a radius stage the
 OOM killer had stopped, and nothing said so.
@@ -922,11 +997,15 @@ OOM killer had stopped, and nothing said so.
 **Args:**
 
 - `rows`: The status rows of :func:`read_stage_reports` (``stage``, ``status``, ``updated_at``, …); not mutated.
+- `config`: The experiment config, which turns on the conditional edges (`CONDITIONAL_CONSUMES`); `None` judges the static map alone.
 
 ### `stages.reports.stale_downstream`
 
 ```python
-def stale_downstream(rows: list[dict[str, Any]]) -> list[tuple[str, str]]
+def stale_downstream(
+    rows: list[dict[str, Any]],
+    config: Mapping[str, Any] | None = None,
+) -> list[tuple[str, str]]
 ```
 
 Stages reporting success whose INPUT stage has since finished AGAIN.
@@ -961,6 +1040,7 @@ absent case simply produces no row rather than a verdict.
 **Args:**
 
 - `rows`: The status rows of :func:`read_stage_reports` (``stage``, ``status``, ``updated_at``, …); not mutated. The upstream's ``outputs_changed_at`` is preferred over its ``updated_at``, so a fully resumed re-run is not counted.
+- `config`: The experiment config, which turns on the conditional edges (`CONDITIONAL_CONSUMES`); `None` judges the static map alone.
 
 ### `stages.reports.report_hosts`
 
@@ -995,15 +1075,22 @@ experiment's reports come from two machines, which is a fact and is enough.
 def producing_checkout(
     exp_dir: Path,
     stage: str,
+    config: Mapping[str, Any] | None = None,
 ) -> tuple[str | None, str | None, bool | None]
 ```
 
 ``(version, commit, dirty)`` of the code that ran ``stage`` in ``exp_dir``.
 
-Read from that stage's report, because a config's ``friendchip_version`` is
+Read from that stage's reports, because a config's ``friendchip_version`` is
 stamped by whichever tool last SAVED the config and read 0.19.0 on
-experiments analysed far past that tag. Each is None when the
-report or the field is absent (older experiments): the caller falls back.
+experiments analysed far past that tag. The reports read are
+those on record (`_reports_on_record`): the whole-stage report and every
+``--positions`` shard written after it, or the shards alone,
+less a whole-stage report every selected position has since been re-run
+past. Each value is the one every report on record agrees on,
+and None when one of them lacks it or names another (the outputs are more
+than one checkout's), when a report cannot be read, or with no report at
+all (older experiments): the caller falls back.
 
 REPORTING ONLY: this fills a provenance column. It is not a fingerprint
 input ([INV-21]), so a commit never changes `params_sha256`, `experiment_id`
@@ -1013,6 +1100,7 @@ or a study's content hash. A runner reads reports only through this door.
 
 - `exp_dir`: The experiment directory being read; its ``.friendchip/reports/`` (else the legacy location) is used, not the config's recorded ``source_directory``.
 - `stage`: The stage whose report's ``process`` block is read (``growth_analysis``).
+- `config`: The experiment's config, read only for ``positions.selected``, the positions the shards are counted against. None, or no selection, keeps the whole-stage report on record beside the shards written after it: the conservative reading.
 
 ### `stages.reports.report_checkouts`
 

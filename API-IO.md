@@ -1,6 +1,6 @@
 # API: IO
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.io.discovery`](#friendchipiodiscovery)
 - [`friendchip.io.frame_times`](#friendchipioframe_times)
@@ -9,14 +9,36 @@
 - [`friendchip.io.scopes`](#friendchipioscopes)
 - [`friendchip.io.splits`](#friendchipiosplits)
 - [`friendchip.io.tempnames`](#friendchipiotempnames)
+- [`friendchip.io.tiff_set`](#friendchipiotiff_set)
+- [`friendchip.io.user_dirs`](#friendchipiouser_dirs)
 
 ## `friendchip.io.discovery`
+
+### `io.discovery.TIFF_SET_SUFFIX`
+
+```python
+TIFF_SET_SUFFIX = '.tiffset'
+```
+
+What `friendchip import-tiffs` writes: a JSON list of which TIFF is which position, channel and frame, read as a raw recording (`io.tiff_set.open_raw_image`).
 
 ### `io.discovery.MICROSCOPY_EXTENSIONS`
 
 ```python
-MICROSCOPY_EXTENSIONS = ('.lif', '.nd2')
+MICROSCOPY_EXTENSIONS = ('.lif', '.nd2', TIFF_SET_SUFFIX)
 ```
+
+### `io.discovery.no_raw_files_message`
+
+```python
+def no_raw_files_message(image_dir: object) -> str
+```
+
+What every reader of the raw files says when there is none.
+
+**Args:**
+
+- `image_dir`: The folder that was searched.
 
 ### `io.discovery.is_real_data_file`
 
@@ -66,7 +88,7 @@ the argument with `config.adapters.image_source_directory`.
 
 **Args:**
 
-- `image_dir`: The directory holding the raw acquisition (``~`` expanded). Only its top level is searched, for ``.lif`` / ``.nd2`` all lower or all upper case (``.LIF``; a mixed ``.Lif`` is not found); sidecars and temps are skipped (`is_real_data_file`).
+- `image_dir`: The directory holding the raw acquisition (``~`` expanded). Only its top level is searched, for ``.lif`` / ``.nd2`` / ``.tiffset`` all lower or all upper case (``.LIF``; a mixed ``.Lif`` is not found); sidecars and temps are skipped (`is_real_data_file`).
 
 ### `io.discovery.list_microscopy_input_files`
 
@@ -620,9 +642,18 @@ shares it; re-exported by `_helpers.scope` as
 as the first run its image, either one a silent merge; a ``-`` tail that no
 chamber has (``Pos100-02``) is ``None``, never a number.
 
+A bare decimal number is a position number written out by a float column
+(a position column with one blank cell reads back float, and ``str(2.0)`` is
+``"2.0"``): ``"2.0"`` is position 2, as the column twin
+(`_helpers.scope.position_numbers`) and the sample-sheet cell reader read
+the float 2.0. Its trailing digit run, ``0``, named no position.
+A fraction other than zero (``"1.5"``) is no position number: ``None``.
+``Pos02.2`` is not bare and still reads its trailing run, 2 (a chamber's old
+shown name, refused where a user writes one).
+
 **Args:**
 
-- `pos_name`: A position name such as ``"Pos03"``; any value is read through ``str`` and stripped, so an int also parses.
+- `pos_name`: A position name such as ``"Pos03"``; any value is read through ``str`` and stripped, so an int, a float and its text also parse.
 
 ### `io.names.CHAMBER_NUMBER_BASE`
 
@@ -1011,6 +1042,14 @@ INTERFACE_PROTOTROPH_BY_POSITION_KEY = 'interface_prototroph_by_position'
 
 ``growth_scopes.json`` key: ``{position: channel | null}`` — each position's prototroph for ``interface_<R>um`` from its own sample-sheet row; null = the position has no prototroph/auxotroph pair and no default-scope rows. Absent in a record written before it: every position then takes ``interface_prototroph``.
 
+### `io.scopes.POSITIONS_NARROWED_TO_KEY`
+
+```python
+POSITIONS_NARROWED_TO_KEY = 'positions_narrowed_to'
+```
+
+``growth_scopes.json`` key: the position numbers ``--positions`` narrowed the run to; absent after a run over every position the config selects. The scope tables then hold those positions alone.
+
 ### `io.scopes.NOT_IN_SCOPE`
 
 ```python
@@ -1096,10 +1135,48 @@ One position's channel from :func:`unselected_by_position`'s answer.
 - `value`: That answer: ``None``, one shared channel name, or ``{position: channel}``; a position missing from the map is `NOT_IN_SCOPE`.
 - `position`: The position number to resolve.
 
+### `io.scopes.positions_not_recorded`
+
+```python
+def positions_not_recorded(analysis_dir: Path, positions: Iterable[int]) -> list[int]
+```
+
+The positions ``growth_scopes.json`` does not know, sorted.
+
+Such a position is left out of every ``interface_<R>um`` scope, like one
+recorded without a prototroph/auxotroph pair, but for another reason:
+``growth_analysis`` never looked at it (it was selected since, or that run was
+narrowed by a version that recorded only the positions it ran). Empty when no
+``interface_<R>um`` scope was written, and for a record without the
+per-position map, whose one channel stands for every position.
+
+**Args:**
+
+- `analysis_dir`: The ``Growth_rates_analysis/`` directory holding ``growth_scopes.json``; a missing or unreadable record reads as empty.
+- `positions`: The position numbers the caller reads.
+
+### `io.scopes.scopes_a_narrowed_run_left_out`
+
+```python
+def scopes_a_narrowed_run_left_out(analysis_dir: Path) -> tuple[list[int], list[str]]
+```
+
+``(positions, scopes)`` of a last ``growth_analysis`` run ``--positions``
+narrowed: what it ran over, and the scopes the experiment has that it wrote no
+rows for. Both empty after a run over every selected position.
+
+**Args:**
+
+- `analysis_dir`: The ``Growth_rates_analysis/`` directory holding ``growth_scopes.json``; a missing or unreadable record reads as empty.
+
 ### `io.scopes.unselected_channel_record`
 
 ```python
-def unselected_channel_record(analysis_dir: Path, scope: str) -> str | dict | None
+def unselected_channel_record(
+    analysis_dir: Path,
+    scope: str,
+    positions: Iterable[int] = (),
+) -> str | dict | None
 ```
 
 What a resume record states about ``scope``'s unselected channel: the
@@ -1107,12 +1184,14 @@ shared channel as a string, the form an older record holds, so an unchanged
 experiment's records stay current, when EVERY position keeps it, else the
 per-position map. A position without a pair makes it a map too: it changes
 which rows the scope holds, so a record that kept the string would certify
-tables that still carry that position.
+tables that still carry that position. So does one of ``positions`` the record
+does not know: the scope's tables lack it until the record names it.
 
 **Args:**
 
 - `analysis_dir`: The ``Growth_rates_analysis/`` directory holding ``growth_scopes.json``. For an ``interface_<R>um`` scope a missing or unreadable record (or one with neither the per-position map nor the shared channel) raises ``ValueError``.
 - `scope`: The scope asked about; any family other than ``interface_<R>um`` gives ``None``.
+- `positions`: The position numbers the caller's tables are built from.
 
 ### `io.scopes.scopes_available`
 
@@ -1652,6 +1731,22 @@ nothing to name a folder with and is ``None``.
 
 - `label`: The split label as the user typed it (``splits.split_ranges`` key or a tracking directory name); ``None`` or empty gives ``None``.
 
+### `io.splits.in_declared_order`
+
+```python
+def in_declared_order(tokens: Iterable[str], declared: Sequence[str]) -> list[str]
+```
+
+``tokens`` (split tokens or labels) in the order ``splits.split_ranges``
+declares them, compared as `sanitize_split_label` tokens; a token no declared
+split matches keeps its place after them. A figure with a panel per split
+reads in the order the media came, not alphabetically.
+
+**Args:**
+
+- `tokens`: The splits to order, as a stage holds them.
+- `declared`: The declared split names, in declaration order.
+
 ### `io.splits.build_split_suffix`
 
 ```python
@@ -1751,6 +1846,29 @@ The sanitised split label, or ``None`` for the unsplit root token.
 **Args:**
 
 - `split_token`: A split label or token; `ROOT_SPLIT_TOKEN`, ``None`` and a label with no letter or digit give ``None``.
+
+### `io.splits.refuse_pooled_splits`
+
+```python
+def refuse_pooled_splits(table: Any) -> None
+```
+
+Raise when a growth table handed in as one split's rows carries several.
+
+The check of the direct Python entry points that take one split at a time
+(`growth_model.run_growth_model`, `growth_significance_multi.run_significance_multi`):
+splits are sequential media switches (medium, drug and time window all
+change), so one fit or one test over two of them compares media, not levels.
+Rows with no ``split_label``, or a blank one, name no split, and a table
+without the column is an unsplit run's.
+
+**Args:**
+
+- `table`: The growth table (a pandas DataFrame) the caller was given.
+
+**Raises:**
+
+- `ValueError`: ``split_label`` names more than one split.
 
 ### `io.splits.split_file_suffix`
 
@@ -2091,6 +2209,11 @@ folder an older tracking wrote without the sign) and the channel root
 as a fallback. With nothing declared, ``order`` is the discovery
 as before, never empty.
 
+Raises ``ValueError`` when the selection lists the unsplit run while
+``declared`` names splits: one growth rate across media switches is not a
+result. Callers refuse with it, as with a
+split declaration two folders would share.
+
 **Args:**
 
 - `tracking_root`: The experiment's ``Tracking/`` directory; ``None`` or missing discovers nothing.
@@ -2293,3 +2416,395 @@ sweep can ask whether the run that made the directory still exists.
 **Args:**
 
 - `name`: A bare directory name (not a path), compared case-sensitively.
+
+## `friendchip.io.tiff_set`
+
+A folder of TIFFs read as one raw recording, beside ``.lif`` and ``.nd2``.
+
+### `io.tiff_set.TIFF_SET_SCHEMA`
+
+```python
+TIFF_SET_SCHEMA = 1
+```
+
+### `io.tiff_set.PATTERN_FIELDS`
+
+```python
+PATTERN_FIELDS = ...
+```
+
+What a name pattern may hold between braces, and what each part matches.
+
+### `io.tiff_set.KNOWN_PATTERNS`
+
+```python
+KNOWN_PATTERNS = ...
+```
+
+Patterns tried when none is given, the more specific first. Only one that gives every file its own place is suggested.
+
+### `io.tiff_set.compile_name_pattern`
+
+```python
+def compile_name_pattern(pattern: str) -> re.Pattern[str]
+```
+
+The regular expression a name pattern stands for, over a path without its extension.
+
+**Args:**
+
+- `pattern`: The path of one TIFF relative to its folder, with ``{pos}``, ``{channel}``, ``{frame}``, ``{z}`` and ``{any}`` where a name varies (``{pos}/{channel}/t{frame}.tif``). A trailing ``.tif`` / ``.tiff`` is optional; a part used twice must hold the same text both times. Raises ``ValueError`` on an unknown part, or two parts with nothing between them that a name could not be split on.
+
+### `io.tiff_set.list_tiffs`
+
+```python
+def list_tiffs(folder: Path) -> list[str]
+```
+
+Every TIFF under a folder, as sorted paths relative to it (``/`` between parts).
+
+**Args:**
+
+- `folder`: The folder to search, subfolders included. Hidden files and folders and half-written files are left out.
+
+### `io.tiff_set.suggest_patterns`
+
+```python
+def suggest_patterns(names: Sequence[str], *, stacked: bool = False) -> list[str]
+```
+
+The known patterns that give every one of these files a place of its own.
+
+**Args:**
+
+- `names`: The TIFFs' paths relative to their folder (`list_tiffs`).
+- `stacked`: Whether each file holds several images, so its name says no frame.
+
+### `io.tiff_set.TiffLayout`
+
+```python
+@dataclass(frozen=True)
+class TiffLayout
+    # constructor: __init__(
+    height: int,
+    width: int,
+    dtype: str,
+    leading: tuple[tuple[str, int], ...],
+    channel_names: tuple[str, ...] = (),
+    pixel_size_um: float | None = None,
+    interval_min: float | None = None,
+    times: tuple[str, ...] = (),
+) -> None
+```
+
+Fields:
+
+```python
+height: int
+width: int
+dtype: str
+leading: tuple[tuple[str, int], ...]  # ``(letter, length)`` of every axis longer than 1 but Y and X, in file order.
+channel_names: tuple[str, ...] = ()
+pixel_size_um: float | None = None
+interval_min: float | None = None
+times: tuple[str, ...] = ()  # The ISO acquisition time of each frame, when every one is recorded.
+```
+
+One TIFF's planes: how many frames and channels, and what it says of itself.
+
+### `io.tiff_set.read_tiff_layout`
+
+```python
+def read_tiff_layout(path: Path) -> TiffLayout
+```
+
+What one TIFF holds, from its headers (no pixel is read).
+
+**Args:**
+
+- `path`: The TIFF. Raises ``ValueError`` naming it when it is a colour image, a z-stack, or not 8- or 16-bit whole numbers.
+
+### `io.tiff_set.read_tiff_planes`
+
+```python
+def read_tiff_planes(path: Path, planes: Sequence[Mapping[str, int]]) -> np.ndarray
+```
+
+Some 2D planes of one TIFF, stacked in the order asked.
+
+**Args:**
+
+- `path`: The TIFF.
+- `planes`: For each plane, the index along every axis longer than 1 but Y and X (``{"T": 4, "C": 0}``); ``{}`` is a one-image file's only plane.
+
+### `io.tiff_set.PlannedPosition`
+
+```python
+@dataclass
+class PlannedPosition
+    # constructor: __init__(
+    number: int,
+    token: str,
+    height: int = 0,
+    width: int = 0,
+    dtype: str = 'uint16',
+    last_frame: int = 0,
+    files: dict[str, list[list[Any]]] = dict(),
+    times: list[str] = list(),
+) -> None
+```
+
+Fields:
+
+```python
+number: int
+token: str
+height: int = 0
+width: int = 0
+dtype: str = 'uint16'
+last_frame: int = 0
+files: dict[str, list[list[Any]]] = field(default_factory=dict)  # ``{raw channel: [[first frame, frames, file, channel index or None, axis], …]}``
+times: list[str] = field(default_factory=list)
+```
+
+One position of a TIFF set: where each channel's frames are.
+
+#### `io.tiff_set.PlannedPosition.frames`
+
+```python
+def frames(channel: str) -> set[int]
+```
+
+The frames one channel has an image for, as exported frame numbers.
+
+**Args:**
+
+- `channel`: The channel as the file names spell it.
+
+### `io.tiff_set.TiffSetPlan`
+
+```python
+@dataclass
+class TiffSetPlan
+    # constructor: __init__(
+    folder: Path,
+    pattern: str,
+    n_files: int = 0,
+    positions: list[PlannedPosition] = list(),
+    channels: dict[str, str | None] = dict(),
+    pixel_size_um: float | None = None,
+    interval_min: float | None = None,
+    frame_note: str = '',
+    notes: list[str] = list(),
+    problems: list[str] = list(),
+    content: str = '',
+) -> None
+```
+
+Fields:
+
+```python
+folder: Path
+pattern: str
+n_files: int = 0
+positions: list[PlannedPosition] = field(default_factory=list)
+channels: dict[str, str | None] = field(default_factory=dict)  # Raw channel -> the name it is exported under, or None (nobody named it).
+pixel_size_um: float | None = None
+interval_min: float | None = None
+frame_note: str = ''
+notes: list[str] = field(default_factory=list)
+problems: list[str] = field(default_factory=list)  # Why nothing may be written; empty when the import can go ahead.
+content: str = ''  # Names, and the size and time of every file opened: a changed source re-exports.
+```
+
+What a folder and a pattern come to, before anything is written.
+
+#### `io.tiff_set.TiffSetPlan.first_frame`
+
+```python
+@property
+first_frame: int
+```
+
+*No docstring.*
+
+#### `io.tiff_set.TiffSetPlan.last_frame`
+
+```python
+@property
+last_frame: int
+```
+
+*No docstring.*
+
+### `io.tiff_set.plan_tiff_set`
+
+```python
+def plan_tiff_set(
+    folder: Path,
+    pattern: str,
+    *,
+    naming: NamingInputs | None = None,
+    leave_out: Sequence[str] = (),
+) -> TiffSetPlan
+```
+
+Map a folder of TIFFs to positions, channels and frames. Nothing is written.
+
+Headers are read (one file at each end of a channel, every file when each is a
+whole timelapse), pixels are not.
+
+**Args:**
+
+- `folder`: The folder holding the TIFFs.
+- `pattern`: How a file's path inside the folder is spelled (`compile_name_pattern`); a malformed one raises ``ValueError``.
+- `naming`: How a channel in the names becomes the name it is exported under; ``None`` names only a phase-contrast channel.
+- `leave_out`: Positions (``Pos03`` or as the names spell them) and channels (as the names spell them) to leave out of the import.
+
+### `io.tiff_set.tiff_set_record`
+
+```python
+def tiff_set_record(plan: TiffSetPlan, home: Path) -> dict[str, Any]
+```
+
+The ``.tiffset`` file's content for a plan.
+
+**Args:**
+
+- `plan`: A plan with no problem left, its pixel size and interval settled.
+- `home`: The folder the file is written in: a TIFF folder inside it is named relative to it, so the experiment can be moved with its TIFFs.
+
+### `io.tiff_set.read_tiff_set`
+
+```python
+def read_tiff_set(path: str | Path) -> dict[str, Any]
+```
+
+The content of a ``.tiffset`` file (shared between readers: do not change it).
+
+**Args:**
+
+- `path`: The ``.tiffset`` file. Raises ``ValueError`` when it is not one.
+
+### `io.tiff_set.tiff_set_bytes`
+
+```python
+def tiff_set_bytes(path: str | Path) -> int
+```
+
+How many bytes of pixels a ``.tiffset`` stands for (nothing but it is read).
+
+**Args:**
+
+- `path`: The ``.tiffset`` file.
+
+### `io.tiff_set.TiffSetImage`
+
+```python
+class TiffSetImage
+    # constructor: __init__(path: str | Path) -> None
+```
+
+A ``.tiffset`` opened like a ``.lif`` / ``.nd2`` (the parts of bioio's image
+object the pipeline uses). Scene ``n - 1`` is position ``n``; a number no file
+has is an empty scene, so positions keep the numbers in their names.
+
+#### `io.tiff_set.TiffSetImage.set_scene`
+
+```python
+def set_scene(scene: int | str) -> None
+```
+
+Choose the position the next reads are from.
+
+**Args:**
+
+- `scene`: The scene's index, or its name (``Pos03``).
+
+#### `io.tiff_set.TiffSetImage.missing_frames`
+
+```python
+def missing_frames(channel: int) -> frozenset[int]
+```
+
+The frame numbers of this position the channel has no image for: not
+acquired (a channel taken every few frames, a range from before the first
+file), so nothing is exported for them.
+
+**Args:**
+
+- `channel`: The channel's index in ``channel_names``.
+
+#### `io.tiff_set.TiffSetImage.get_image_dask_data`
+
+```python
+def get_image_dask_data(_order: str, *, T: Sequence[int], C: int) -> _Deferred
+```
+
+Frames of one channel, read when ``compute`` is called.
+
+**Args:**
+
+- `_order`: Always ``"TYX"``.
+- `T`: The 0-based frame indices.
+- `C`: The channel's index.
+
+#### `io.tiff_set.TiffSetImage.get_image_data`
+
+```python
+def get_image_data(_order: str, *, C: int, T: int = 0) -> np.ndarray
+```
+
+One frame of one channel, for a preview. A frame the channel lacks shows the
+one before it, as a raw file that skips frames stores it.
+
+**Args:**
+
+- `_order`: Always ``"YX"``.
+- `C`: The channel's index.
+- `T`: The 0-based frame index.
+
+### `io.tiff_set.open_raw_image`
+
+```python
+def open_raw_image(path: str | Path) -> Any
+```
+
+Open one raw recording: a ``.tiffset`` here, any other file through bioio.
+
+The one door (``RawImagesOpenThroughOneDoorTests``): a second reader would know
+``.lif`` and ``.nd2`` only.
+
+**Args:**
+
+- `path`: The raw file.
+
+## `friendchip.io.user_dirs`
+
+FriendChip's per-user directory, and what the installer records in it.
+
+### `io.user_dirs.INSTALLED_TOOLS_NAME`
+
+```python
+INSTALLED_TOOLS_NAME = 'installed_tools.txt'
+```
+
+The record of the tools ``install.sh`` installed, in :func:`user_config_dir`.
+
+### `io.user_dirs.user_config_dir`
+
+```python
+def user_config_dir() -> Path
+```
+
+FriendChip's per-user directory: ``$XDG_CONFIG_HOME/friendchip``, else
+``~/.config/friendchip`` (an empty or blank ``XDG_CONFIG_HOME`` counts as unset).
+
+### `io.user_dirs.installed_tools`
+
+```python
+def installed_tools() -> set[str]
+```
+
+The tools the installer recorded as installed by it; empty when there is no
+record (an install made before the record existed, or none at all).

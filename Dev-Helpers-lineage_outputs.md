@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.lineage_outputs`
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -54,6 +54,14 @@ PROXIMITY_FINGERPRINTED = 'proximity_fingerprinted'
 ```
 
 Set in an interface scope's split record once its inputs also fingerprint each channel's proximity table, which the interface cell-frame selection reads (`split_input_files` with ``proximity``). A record without it fingerprints the lineage tables alone and is read against them, so a processed experiment does not turn stale on the upgrade. The whole chamber reads no proximity table and never carries it. Both runners that record an interface scope read this one spelling: growth_time_analysis and growth_depth_analysis.
+
+### `_helpers.RETRACK_ADVICE`
+
+```python
+RETRACK_ADVICE = 're-run tracking and lineage'
+```
+
+The advice for a split declared outside the frames a whole-movie tree was tracked over: no cut can supply frames the movie lacks, so growth_analysis refuses to cut it, and only a re-tracked movie holds them.
 
 ### `_helpers.SPLIT_CUT_RECORD_NAME`
 
@@ -191,13 +199,43 @@ On a cut split, the movie's table at the root: keyed by the lineage
 stage's ``trackID``, which the cut keeps (``source_trackID`` after the
 jump gate), so a split's rows look themselves up in it.
 
+#### `_helpers.SplitLineage.stale_fit_reason`
+
+```python
+def stale_fit_reason() -> str | None
+```
+
+Why the fitted table is not a fit of the lineage table beside it, or None.
+
+Only growth_analysis rewrites the fitted table, so after a re-track and
+lineage it is the earlier tracking's: its ids name other cells of the
+label stack. growth_analysis's own record of the fit decides, by the
+fingerprints it compares before it reuses a fit (name, size and
+modification time, so nothing is read but the record):
+
+- the lineage table is the recorded one: current;
+- it is not, and the fitted table is: lineage rebuilt it after the fit;
+- neither is: the tree was copied without its timestamps and the record
+  says nothing of it, so the fit is kept;
+- no record: the fit may be older than the record is, as on every tree
+  fitted before it existed, so it is kept.
+
+A root tracked over the whole movie is stricter: that layout is younger
+than the record, and growth_analysis writes each split's cut there, not
+the root, so a fit the record does not vouch for is a leftover of the
+unsplit run. A cut is judged by its own record (`stale`), and a fit with
+no lineage table beside it has nothing to be compared with.
+
 #### `_helpers.SplitLineage.updated_or_raw`
 
 ```python
 def updated_or_raw() -> Path
 ```
 
-The table with rates when it exists, else the one lineage wrote.
+The table with rates when it is current, else the one lineage wrote.
+
+A fitted table lineage has since rebuilt the source of
+(`stale_fit_reason`) is ignored, said once per table, never deleted.
 
 ### `_helpers.TRACK_STACK_H5_NAME`
 
@@ -396,6 +434,24 @@ that names it.
 **Raises:**
 
 - `ValueError`: ``split_token`` is blank. The unsplit run is `ROOT_SPLIT_TOKEN`, never ``""``; the resolver would drop a blank entry and answer ``None`` without a word.
+
+### `_helpers.window_outside_span`
+
+```python
+def window_outside_span(window: tuple[int, int], span: tuple[int, int] | None) -> bool
+```
+
+Whether a split's window lies outside a whole-movie tree's tracked span.
+
+An empty window (first after last), an unrecorded span, or a window
+reaching past either end of the span: the movie lacks frames the split asks
+for, so a cut of it would silently lack them. The rule
+growth_analysis refuses a cut by.
+
+**Args:**
+
+- `window`: The split's declared ``(first, last)`` frames.
+- `span`: The ``(first, last)`` frames the movie was tracked over.
 
 ### `_helpers.window_planes`
 

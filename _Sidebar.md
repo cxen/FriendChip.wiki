@@ -4,6 +4,7 @@
 
 **Guides**
 - [[Guide Process a New Experiment]]
+- [[Guide Start from TIFF Files]]
 - [[Guide Draw Crop and Stabilisation Rectangles]]
 - [[Guide Is My Experiment Done]]
 - [[Guide Read the Headline Result]]
@@ -20,6 +21,7 @@
 
 **Commands**
 - [[Command configure]]
+- [[Command import tiffs]]
 - [[Command validate plan verify]]
 - [[Command status]]
 - [[Command montage-review]]
@@ -88,6 +90,7 @@
 - [[_helpers.plotting|Dev-Helpers-plotting]]
 - [[_helpers.resume|Dev-Helpers-resume]]
 - [[_helpers.scope|Dev-Helpers-scope]]
+- [[_helpers.split_resume|Dev-Helpers-split_resume]]
 - [[_helpers.stats|Dev-Helpers-stats]]
 - [[_helpers.timeline|Dev-Helpers-timeline]]
 - [[_helpers.video|Dev-Helpers-video]]

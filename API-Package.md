@@ -1,6 +1,6 @@
 # API: Top-level modules
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.batch`](#friendchipbatch)
 - [`friendchip.inspect`](#friendchipinspect)
@@ -235,9 +235,11 @@ def array_task_refusal() -> str | None
 Why a batch cannot start in this process, or None when it can.
 
 Inside a SLURM array task every stage the batch launches inherits the task id
-and writes its report as that task's shard, while the batch reads only the
-whole-run report: each stage would read as a failure although it succeeded.
-The test is the one the report writer applies (``current_run_scope``).
+and writes its report as that task's shard, never as the whole-stage report:
+the batch takes a row of shards alone as done only when it reads ``ok`` over
+a known selection, so a stage that succeeded can read as a
+failure. The test is the one the report writer applies
+(``current_run_scope``).
 
 ## `friendchip.inspect`
 
@@ -980,7 +982,7 @@ STUDY_SCHEMA = 1
 ### `study.RAW_SUFFIXES`
 
 ```python
-RAW_SUFFIXES = ('.lif', '.nd2')
+RAW_SUFFIXES = MICROSCOPY_EXTENSIONS
 ```
 
 ### `study.AGGREGATE_INPUTS`

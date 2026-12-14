@@ -1,9 +1,10 @@
 # API: CLI
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.cli.completion`](#friendchipclicompletion)
 - [`friendchip.cli.describe`](#friendchipclidescribe)
+- [`friendchip.cli.import_tiffs`](#friendchipcliimport_tiffs)
 - [`friendchip.cli.main`](#friendchipclimain)
 - [`friendchip.cli.self_update`](#friendchipcliself_update)
 
@@ -160,6 +161,38 @@ def describe(parser: argparse.ArgumentParser) -> dict[str, Any]
 ```
 
 *No docstring.*
+
+## `friendchip.cli.import_tiffs`
+
+``friendchip import-tiffs``: bring a folder of TIFFs into an experiment.
+
+### `cli.import_tiffs.IMPORT_JSON_SCHEMA`
+
+```python
+IMPORT_JSON_SCHEMA = 'friendchip.import-tiffs/1'
+```
+
+Bumped when a field of ``--dry-run --json`` is renamed, removed or changes meaning.
+
+### `cli.import_tiffs.ROWS_SHOWN`
+
+```python
+ROWS_SHOWN = 40
+```
+
+How many position x channel rows the text mapping prints; ``--json`` has them all.
+
+### `cli.import_tiffs.import_tiffs`
+
+```python
+def import_tiffs(args: argparse.Namespace) -> int
+```
+
+Map a folder of TIFFs, then set the experiment up from it and export.
+
+**Args:**
+
+- `args`: The parsed ``import-tiffs`` arguments: ``config`` or ``source_dir`` (the experiment), ``folder`` and ``pattern`` (how the names are spelled), ``channel``, ``leave_out``, ``name``, ``pixel_size_um``, ``interval_min``, ``dry_run``, ``json`` and ``force``.
 
 ## `friendchip.cli.main`
 
@@ -388,7 +421,9 @@ files from before segmentation refused to write them. Those positions are
 complete, so no batch will re-segment them; this is the door that clears them.
 It also takes the per-split tracking folders a re-track over the whole movie left
 beside the new tree, once that tree's lineage is built: about 11 GB on
-one experiment, and nothing reads them.
+one experiment, and nothing reads them. And the stale split cuts
+(``lineage/splits/<split>/``) of splits ``growth_analysis.selected_splits``
+leaves out, which every stage refuses and none cuts again.
 
 Dry-run by default; ``--apply`` deletes.
 
@@ -398,7 +433,7 @@ disk, and a directory still there means the caller did not get the space back. A
 **Args:**
 
 - `apply`: Delete what is found (``--apply``); ``False`` lists it only.
-- `config_path`: Path to one experiment's ``friendchip_config.json`` (``--config``); ``None`` sweeps the temp frame directories only. With one, that experiment's no-strain channel directories, macOS junk, orphaned writer temps, a killed run's staging directories and the superseded per-split tracking folders are swept too; the temps are listed but never removed while a live run holds the config, and the tracking folders are held back the same way.
+- `config_path`: Path to one experiment's ``friendchip_config.json`` (``--config``); ``None`` sweeps the temp frame directories only. With one, that experiment's no-strain channel directories, macOS junk, orphaned writer temps, a killed run's staging directories, the superseded per-split tracking folders and the stale cuts of splits growth_analysis leaves out are swept too; the temps are listed but never removed while a live run holds the config, and the tracking folders and the cuts are held back the same way.
 
 ### `cli.main.run_verify_command`
 
@@ -596,6 +631,59 @@ def install_root() -> Path
 ```
 
 The repository the running FriendChip was imported from.
+
+### `cli.self_update.ToolUpdate`
+
+```python
+@dataclass(frozen=True)
+class ToolUpdate
+    # constructor: __init__(name: str, question: str, cmd: list[str]) -> None
+```
+
+Fields:
+
+```python
+name: str
+question: str
+cmd: list[str]
+```
+
+One recommended update to a tool FriendChip runs on: asked, then run.
+
+#### `cli.self_update.ToolUpdate.shown`
+
+```python
+@property
+shown: str
+```
+
+The command as a person would type it (the program by its name).
+
+### `cli.self_update.tool_updates`
+
+```python
+def tool_updates(pixi: str) -> list[ToolUpdate]
+```
+
+The tool updates to offer: pixi always; uv and marimo only when the installer
+recorded installing them and they are still here.
+
+**Args:**
+
+- `pixi`: The pixi executable that runs this install.
+
+### `cli.self_update.choose_tool_updates`
+
+```python
+def choose_tool_updates(updates: list[ToolUpdate]) -> list[ToolUpdate]
+```
+
+Ask each question, all before any runs; Enter, ``y`` or ``yes`` (any case) is
+yes. With no terminal nothing is asked and nothing is chosen.
+
+**Args:**
+
+- `updates`: What :func:`tool_updates` offers.
 
 ### `cli.self_update.latest_release`
 

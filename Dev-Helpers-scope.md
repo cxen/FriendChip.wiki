@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.scope`
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -135,6 +135,21 @@ Channel -> colour (a plain ``dict`` to every reader) that also carries
 each channel's LEGEND label, so a figure handed only the colour map can
 name the cell type its colour stands for — `channel_legend`.
 
+### `_helpers.ConfigRefusedError`
+
+```python
+class ConfigRefusedError(ValueError)
+    # constructor: __init__(message: str) -> None
+```
+
+A config value every reader refuses, named in the message.
+
+A `ValueError`, so a stage's own refusal catches it as before. Its own class
+because a verifier returns the message as one of its verdict's complaints,
+where it reads like any other: inside `recorded_config_refusals` each one
+raised is noted, so `friendchip verify` can tell "the config is refused"
+from "the outputs are wrong".
+
 ### `_helpers.DEFAULT_CHAMBER_DEPTH_UM`
 
 ```python
@@ -251,10 +266,10 @@ Also listed in `config.store.RUNTIME_ONLY_KEYS`, which strips it at the write pr
 ### `_helpers.FRAME_REPORTER_BACKGROUNDS`
 
 ```python
-FRAME_REPORTER_BACKGROUNDS: tuple[str, ...] = tuple(bg for bg in REPORTER_BACKGROUNDS if bg != 'local')
+FRAME_REPORTER_BACKGROUNDS: tuple[str, ...] = ...
 ```
 
-The backgrounds of `REPORTER_BACKGROUNDS` that are one number per frame, the whole field's: what data_quality's switch detector reads as a frame-wide disturbance. ``local`` varies per cell, so it is not one of them.
+The backgrounds of `REPORTER_BACKGROUNDS` that are one number per frame, the whole field's: what data_quality's switch detector reads as a frame-wide disturbance. ``local`` and ``band`` vary per cell, so they are not.
 
 ### `_helpers.GrowthOfGeometry`
 
@@ -478,6 +493,20 @@ What a job record adds: the positions read, only when narrowed, so an
 all-positions selection (which bio2tiff writes into every config) moves
 no existing record, and a record from another selection reads stale.
 
+#### `_helpers.PositionSelection.moved_from`
+
+```python
+def moved_from(record: Mapping[str, Any]) -> str | None
+```
+
+Why a record a run wrote (holding its `record`) was written under
+another ``positions.selected`` than this one, else None. A record without
+the key was written from every position, as is any record from before it.
+
+**Args:**
+
+- `record`: The run or skip record, as read from its JSON file.
+
 #### `_helpers.PositionSelection.requested`
 
 ```python
@@ -542,10 +571,10 @@ The two-panel renderer's slots (growth_movies' movies, growth_analysis's per-pos
 ### `_helpers.REPORTER_BACKGROUNDS`
 
 ```python
-REPORTER_BACKGROUNDS: tuple[str, ...] = ('gap', 'outside', 'local')
+REPORTER_BACKGROUNDS: tuple[str, ...] = ('gap', 'outside', 'local', 'band')
 ```
 
-The backgrounds a reporter's cell reading can be taken against, all measured by lineage and none chosen here: ``gap`` is the median of the in-crop pixels no segmented cell covers, one number per frame (it collects neighbours' light, so it errs high and rises with the signal); ``outside`` is the uncropped frame beyond the crop rectangle, one number per frame (it misses whatever fills the chamber); ``local`` is per cell, the mean of the cell-free pixels in a box around it, so a field that varies across the chamber is not read as expression. Every reporter view is drawn and tabulated against EACH until a no-cell control settles which is right. The first is the default wherever one is picked (`movies.channels.*.paint_background`), so a new one goes last.
+The backgrounds a reporter's cell reading can be taken against, all measured by lineage and none chosen here: ``gap`` is the median of the in-crop pixels no segmented cell covers, one number per frame (it collects neighbours' light, so it errs high and rises with the signal); ``outside`` is the uncropped frame beyond the crop rectangle, one number per frame (it misses whatever fills the chamber); ``local`` is per cell, the mean of the cell-free pixels in a box around it, so a field that varies across the chamber is not read as expression (it takes in a bright cluster's own light, so it reads a clustered bright cell low); ``band`` is per cell, the median of the cell-free in-chamber pixels in a band of chamber depth centred on the cell, across the chamber, which follows the field without being carried by one cluster. Every reporter view is drawn and tabulated against EACH until a no-cell control settles which is right. The first is the default wherever one is picked (`movies.channels.*.paint_background`), so a new one goes last.
 
 ### `_helpers.ROLE_NOT_DECLARED`
 
@@ -560,6 +589,14 @@ What a channel the sample sheet does not bind to a role is called on a figure: i
 ```python
 SEGMENTATION_DIR_NAME = 'Segmentation_masks'
 ```
+
+### `_helpers.SHARED_DISTURBANCE_SHARE_COLUMN`
+
+```python
+SHARED_DISTURBANCE_SHARE_COLUMN = 'shared_disturbance_window_share'
+```
+
+growth_data.csv: the share of the row's windows that hold a shared disturbance, a frame where at least `DISTURBANCE_SHARE` of the positions jumped at once (`timeline.shared_disturbances`). 0 does not rule out a jolt in this chamber alone; NaN, nobody could look.
 
 ### `_helpers.SKIP_CELL_PROPS_KEY`
 
@@ -611,6 +648,14 @@ WHOLE_CHANNEL_BIOMASS_METRIC = 'growth_rate_biomass_weighted_whole_channel'
 ```
 
 growth_data.csv columns the rate is published with: the rate, the drift of the mean cell size that separates it from the biomass rate, and that size at the two ends of the split so a reader sees what the drift was. The biomass-weighted rate the cell-number rate is built on: every window of the channel, NOT the proximity-filtered ``growth_rate_biomass_weighted_all_windows``. Published beside it because the filtered column next to the whole-channel number rate reads as a division gap that is not there — on one auxotroph chamber in a drug split the filter alone moves 0.030 to 0.070.
+
+### `_helpers.WITHOUT_SHARED_DISTURBANCE`
+
+```python
+WITHOUT_SHARED_DISTURBANCE: dict[str, str] = ...
+```
+
+``{headline rate: the same rate without those windows}``, the sensitivity beside it; like `BIOMASS_WEIGHTED_METRICS`, no stage fits or tests these.
 
 ### `_helpers._MASK_PRODUCER`
 
@@ -988,9 +1033,18 @@ shares it; re-exported by `_helpers.scope` as
 as the first run its image, either one a silent merge; a ``-`` tail that no
 chamber has (``Pos100-02``) is ``None``, never a number.
 
+A bare decimal number is a position number written out by a float column
+(a position column with one blank cell reads back float, and ``str(2.0)`` is
+``"2.0"``): ``"2.0"`` is position 2, as the column twin
+(`_helpers.scope.position_numbers`) and the sample-sheet cell reader read
+the float 2.0. Its trailing digit run, ``0``, named no position.
+A fraction other than zero (``"1.5"``) is no position number: ``None``.
+``Pos02.2`` is not bare and still reads its trailing run, 2 (a chamber's old
+shown name, refused where a user writes one).
+
 **Args:**
 
-- `pos_name`: A position name such as ``"Pos03"``; any value is read through ``str`` and stripped, so an int also parses.
+- `pos_name`: A position name such as ``"Pos03"``; any value is read through ``str`` and stripped, so an int, a float and its text also parse.
 
 ### `_helpers._parse_roi`
 
@@ -1178,6 +1232,54 @@ def _resolve_tracking_root(source_dir: Path) -> Path | None
 
 Return the Tracking output root, falling back to the legacy layout
 (warned about once per process per root).
+
+### `_helpers._rotation_from_config`
+
+```python
+def _rotation_from_config(config: Mapping[str, Any] | None, pos_name: str) -> float
+```
+
+The turn, in degrees, a position's frames get before the crop.
+
+Read from ``crop_stabilisation.image_rotation_deg`` under the position's
+IMAGE (`source_position`): a chamber turns with its image. Unset is 0, and
+0 keeps every stage's arithmetic exactly what it was before rotation
+existed. The crop and stabilisation rectangles are in the turned frame.
+
+**Args:**
+
+- `config`: The experiment config; `None` gives 0.
+- `pos_name`: The position or chamber as the config keys it.
+
+**Raises:**
+
+- `ValueError`: The value is not an angle `friendchip.image.rotation` accepts (hand-edited): a stage applying it fails that position.
+
+### `_helpers._rotation_record`
+
+```python
+def _rotation_record(
+    config: Mapping[str, Any] | None,
+    pos_name: str,
+) -> dict[str, float | str]
+```
+
+``{"rotation_deg": angle}`` for a resume record, or ``{}`` at 0.
+
+Merged into each stage's geometry record beside ``crop_roi`` / ``stab_rect``.
+Empty at 0, so a record written before rotation existed still matches: a
+turn is a change of geometry, the absence of one is not.
+
+Never raises: a record is built on the driver, for a resume decision, a
+verification or a plan, and a hand-edited angle that is no angle must refuse
+its own position where the turn is applied (`crop_stab_geometry_refusal`),
+never stop the stage there. Such an angle gives ``{"rotation_refused": why}``,
+which matches no record a run wrote, so the job is dispatched and refused. A valid angle's record is unchanged.
+
+**Args:**
+
+- `config`: The experiment config.
+- `pos_name`: The position or chamber.
 
 ### `_helpers._section`
 
@@ -1692,8 +1794,9 @@ The value of the true/false config key ``key``, or a refusal.
 ``bool`` reads the string ``"false"`` as on, so a hand-edited quoted switch
 ran the branch it names as off while the webapp drew its box unticked. Here a
 JSON ``true`` or ``false`` passes, an absent or null key gives the default, and
-anything else (a string, a number, a list) raises `ValueError` naming the key
-and the value, which a stage returns as rc=1 before any work.
+anything else (a string, a number, a list) raises `ConfigRefusedError`, a
+`ValueError`, naming the key and the value, which a stage returns as rc=1
+before any work.
 
 **Args:**
 
@@ -1777,7 +1880,9 @@ Check a position's crop/stab rectangles where a stage APPLIES them.
 Returns a message when the crop and stabilisation rectangles overlap, or
 either lies outside the frame ([INV-06]: the webapp refuses to save such a
 rect, but a hand-edited or imported config reaches a stage unchecked, and
-slicing past the frame would silently truncate), else ``None``.
+slicing past the frame would silently truncate), else ``None``. A turned
+image with no crop is refused too: the turn fills the frame's empty corners
+by reflection, and only a crop inside the turned picture keeps them out.
 ``frame_shape`` is the ``(height, width)`` of the raw frame the rects are
 drawn on, called lazily, at most once, and only when a rect exists; ``None``
 from it (no frame to measure) means unknown: no bounds check, no noise. The
@@ -1805,6 +1910,26 @@ nothing otherwise.
 - `pos_name`: The position's name as the config keys it (e.g. `"Pos03"`).
 - `listed_frames`: Returns the absolute frame numbers the current export holds for the position; called only when `cropping_rect_frame` is recorded. `None` skips the check.
 - `frame_shape`: Returns the raw frame's `(height, width)` in pixels, or `None` when unknown; `None` itself skips the bounds check.
+
+### `_helpers.declared_interval_min`
+
+```python
+def declared_interval_min(
+    config: Mapping[str, Any],
+    section: str = 'growth_analysis',
+) -> float | None
+```
+
+``<section>.time_between_images_min`` in minutes, or None when it is unset.
+
+**Args:**
+
+- `config`: The experiment config.
+- `section`: The config section holding the key: ``growth_analysis``, or ``lineage_selection`` with its own copy.
+
+**Raises:**
+
+- `ConfigRefusedError`: (a ValueError) when it is set to anything but a number above zero, so a verify says the config is refused and judges nothing.
 
 ### `_helpers.depth_axis_label`
 
@@ -2187,6 +2312,19 @@ def forget_sheet_narrowing() -> None
 
 Let the next stage state its sheet-declared channel skip again.
 
+### `_helpers.frame_interval_min`
+
+```python
+def frame_interval_min(config: Mapping[str, Any]) -> float
+```
+
+The nominal minutes between frames: ``growth_analysis.time_between_images_min``,
+or its default when unset (`declared_interval_min`, which refuses a bad value).
+
+**Args:**
+
+- `config`: The experiment config.
+
 ### `_helpers.frame_pair_stride`
 
 ```python
@@ -2306,6 +2444,25 @@ door (`_get_channel_metadata`).
 
 - `cells`: One position's identity, `{channel: {"culture", "role", "strain"}}`, as described above.
 - `other_slots`: The experiment's `other_culture_slots`, so a type keeps its colour across positions; `None` uses this chamber's own order.
+
+### `_helpers.interface_scope_gaps`
+
+```python
+def interface_scope_gaps(
+    config: Mapping[str, Any] | None,
+    analysis_dir: Path,
+    positions: Iterable[int],
+) -> str
+```
+
+What a stage's interface scopes lack because of how ``growth_analysis`` last
+ran, as one sentence per gap for its message; empty when nothing is missing.
+
+**Args:**
+
+- `config`: The experiment's config, or `None`.
+- `analysis_dir`: The ``Growth_rates_analysis/`` directory holding ``growth_scopes.json``.
+- `positions`: The position numbers the stage reads.
 
 ### `_helpers.interface_thresholds`
 
@@ -3163,27 +3320,40 @@ no range.
 def stale_cut_refusal(
     config: Mapping[str, Any],
     handles: Iterable[SplitLineage],
+    *,
+    rates: bool = True,
 ) -> str | None
 ```
 
-Why a stage cannot read these split cuts, or ``None``: every stale one named.
+Why a stage cannot read these splits' growth tables, or ``None``: every
+stale one named, a split's cut and, on a channel that is not cut, a fitted table.
 
 A split cut out of a whole-movie lineage table is read only while it is the
 cut of the current movie table over the window the config declares now
 (`stale_cut_reason`): after lineage rebuilds the table, or a split is moved,
 the cut on disk is an earlier one's until growth_analysis cuts it again. A declared split growth_analysis has not cut yet is named
 too (`NOT_CUT_YET`), so a stage run before it names growth_analysis, never
-lineage; unless ``growth_analysis.selected_splits`` leaves it out, which
-growth_analysis will never cut: that split is skipped, named in one warning
-(`LEFT_UNCUT`), as on a per-split tree. Runs
+lineage; one declared outside the span the movie was tracked over names
+tracking and lineage, which growth_analysis would refuse it for
+(`RETRACK_ADVICE`). A split with no cut folder that
+``growth_analysis.selected_splits`` leaves out, which growth_analysis will
+never cut, is skipped, named in one warning (`LEFT_UNCUT`), as on a
+per-split tree; a stale cut of such a split
+is refused, saying that no stage cuts it again. Runs
 on the driver, before any output, beside the cell properties
-refusal; a handle that is no cut passes, and so does the cut of a split the
-config no longer declares (no stage reads it; growth_analysis removes it).
+refusal; the cut of a split the config no longer declares passes (no stage
+reads it; growth_analysis removes it).
+
+An unsplit tree, or one tracked per split, has no cut: there growth_analysis's
+fitted table beside a lineage table rebuilt since holds another tracking's
+cells, and is refused the same way, naming growth_analysis
+(`SplitLineage.stale_fit_reason`, which keeps a table no record speaks of).
 
 **Args:**
 
 - `config`: The experiment config, for each split's declared window.
 - `handles`: The lineage handles the stage reads, resolved with ``unfinished=True`` so a stale cut is among them.
+- `rates`: ``False`` for a stage that can do without growth_analysis's rates and reads the table lineage wrote beside a stale fit (`SplitLineage.updated_or_raw`): only cuts are judged.
 
 ### `_helpers.study_type_colours`
 
@@ -3443,3 +3613,24 @@ for the number. A frame that already has the label is relabelled.
 - `df`: The table (a pandas DataFrame); an empty one is returned as is.
 - `config`: The experiment's config, or `None` (every label plain).
 - `column`: The integer position column the label is read from.
+
+### `_helpers.without_position_prefix`
+
+```python
+def without_position_prefix(text: str, pos_name: str) -> str
+```
+
+``text`` without the position a refusal begins with, for a line that names it.
+
+A refusal names its position itself, as ``"<pos>: ..."`` (the crop/stab door)
+or ``"<pos>/<channel>: ..."`` (a denoised set's), and a run, plan or verify
+line that puts the position first would name it twice. The first form loses
+``"<pos>: "``, the second ``"<pos>/"``, keeping the channel, whose name may
+hold spaces (the user declares it); anything else (a
+sibling chamber's name, an error that begins with a file path) is returned
+as it is.
+
+**Args:**
+
+- `text`: The refusal or error text the line quotes.
+- `pos_name`: The position the line already names.

@@ -1,6 +1,6 @@
 # API: Config
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.config.adapters`](#friendchipconfigadapters)
 - [`friendchip.config.roi_import`](#friendchipconfigroi_import)
@@ -156,12 +156,19 @@ def normalise_position_name(name: object) -> str | None
 ### `config.roi_import.rect_outside_frame`
 
 ```python
-def rect_outside_frame(rect: list[int], bounds: tuple[int, int]) -> bool
+def rect_outside_frame(
+    rect: list[int],
+    bounds: tuple[int, int],
+    rotation_deg: float = 0.0,
+) -> bool
 ```
 
 True when ``[left, top, right, bottom]`` is not inside the frame.
 
-The frame is given as ``(height, width)``.
+The frame is given as ``(height, width)``. With a ``rotation_deg`` (the
+image's turn, `friendchip.image.rotation`), the rect is in the turned frame
+and must also stay off the corners the turn leaves empty
+(`rect_leaves_source`).
 
 THE bounds test: the webapp's doors and the stages that apply the rect both
 ask it (`CropStabBoundsHaveOneDefinitionTests`). Numpy slicing
@@ -174,6 +181,7 @@ config reaches a stage without it, so those are checked here too.
 
 - `rect`: ``[left, top, right, bottom]`` in raw-frame pixels, right and bottom exclusive.
 - `bounds`: The raw frame's ``(height, width)`` in pixels.
+- `rotation_deg`: The image's turn in degrees; 0 for none.
 
 ### `config.roi_import.RoiImport`
 
@@ -185,6 +193,7 @@ class RoiImport
     format: str,
     rects: dict[str, dict[str, list[int]]] = dict(),
     skipped: list[dict[str, str]] = list(),
+    rotations: dict[str, float] = dict(),
 ) -> None
 ```
 
@@ -195,9 +204,22 @@ source: Path
 format: str
 rects: dict[str, dict[str, list[int]]] = field(default_factory=dict)
 skipped: list[dict[str, str]] = field(default_factory=list)
+rotations: dict[str, float] = field(default_factory=dict)  # A FriendChip config's per-image turn, ``crop_stabilisation.image_rotation_deg``: its rects are in the turned frames; the older spellings never turn.
 ```
 
 What a rect file held, in FriendChip's own spelling.
+
+#### `config.roi_import.RoiImport.rotation_of`
+
+```python
+def rotation_of(name: str) -> float
+```
+
+The turn the file's rects for ``name`` were drawn under (a chamber: its image's).
+
+**Args:**
+
+- `name`: A position or chamber name as `normalise_position_name` gives it.
 
 ### `config.roi_import.read_roi_file`
 

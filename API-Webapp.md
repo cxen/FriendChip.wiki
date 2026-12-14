@@ -1,6 +1,6 @@
 # API: Webapp
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.webapp.blueprints`](#friendchipwebappblueprints)
 - [`friendchip.webapp.blueprints.bio2tiff`](#friendchipwebappblueprintsbio2tiff)
@@ -326,6 +326,22 @@ def api_crop_save() -> ResponseReturnValue
 
 *No docstring.*
 
+### `webapp.blueprints.crop.api_crop_rotation`
+
+```python
+@bp.route('/api/crop/rotation', methods=['POST'])
+def api_crop_rotation() -> ResponseReturnValue
+```
+
+Turn an exported image (or, with ``all``, every one) by an angle.
+
+Payload ``{"image": "PosNN", "rotation_deg": float, "all": bool}``. Written to
+``crop_stabilisation.image_rotation_deg`` under the IMAGE: its chambers turn
+with it. The rectangles already saved are kept (a small turn moves a chamber
+little) and the answer names any that now reach a corner the turn leaves
+empty, in ``outside``, so the page can say to redraw them; the stages refuse
+those at use ([INV-06]).
+
 ### `webapp.blueprints.crop.api_crop_chamber_add`
 
 ```python
@@ -342,8 +358,9 @@ press on a plain image makes TWO: chamber 1 takes the image's rectangles
 still to draw; the image's own entry goes, since an image with chambers is not
 itself analysed. A later press adds chamber max(k) + 1 with the same
 stabilisation rectangle. Chambers are never renumbered: their numbers name
-their output folders. An image named in a declared exclusion hands its
-entry to the new chambers in the same save (`_exclusions_after_add`), and a new chamber is selected as its image was
+their output folders. An image named in a declared exclusion keeps its
+line, which excludes every selected chamber of it, the new ones included
+; a new chamber is selected as its image was
 (`_selections_after_add`). On the first press a Movies grid
 slot naming the image goes to chamber 1 (`_movies_grid_after_first_add`).
 
@@ -1117,7 +1134,7 @@ working directory `reject_working_directory` refuses is fatal.
 
 **Args:**
 
-- `origin`: The experiment's origin directory, where the raw ``.lif`` / ``.nd2`` files are sized.
+- `origin`: The experiment's origin directory, where the raw ``.lif`` / ``.nd2`` files (or the images of a ``.tiffset``) are sized.
 - `work_dir`: The directory the user chose, a parent; resolved first with ``resolve_working_directory``.
 
 ### `webapp.staging.prepare`

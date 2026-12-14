@@ -90,6 +90,16 @@ This page is generated from the source each time the wiki is published; do not e
 
 ## Crop / Stabilisation
 
+### Rotation
+
+**Why it is here.** A chip placed slightly off-axis shows its chambers tilted, and a rectangle cannot follow a tilted chamber: it either cuts the chamber or takes in the wall and the next chamber; depth from the opening is only right along a straight chamber.
+
+**What it does.** Turns the image by this many degrees (positive = counter-clockwise, at most 10 either way) about its centre, before the crop. The page shows the turned image, and the crop and stabilisation rectangles are drawn on it; every stage that crops (denoising, segmentation, lineage&rsquo;s intensities, optical flow, movies, data quality) turns each frame the same way first, in the same step as the stabilisation shift. The corners the turn leaves empty are black; a rectangle reaching into them is refused. One angle per exported image, shared by its chambers; **Apply to all images** sets every image at once. Written to `crop_stabilisation.image_rotation_deg`. 0 changes nothing. Turning interpolates between pixels, as the stabilisation shift already does, so it smooths intensities slightly; changing the angle later makes every stage from denoising and segmentation on run again.
+
+| Config key | Default |
+|---|---|
+| `crop_stabilisation.image_rotation_deg` | blank |
+
 ### Chambers
 
 **Why it is here.** When one field of view shows two chambers, one crop mixes them: depth, neighbour density and backgrounds would run across the wall between them.
@@ -290,11 +300,51 @@ This page is generated from the source each time the wiki is published; do not e
 |---|---|
 | `segmentation.omnipose.presmooth_sigma` | `0.0` |
 
+#### Smallest object
+
+**Why it is here.** Specks and slivers at cell junctions are not cells; on images at another magnification, the size that tells them from a cell is another one.
+
+**What it does.** Omnipose drops any object with fewer pixels than this. An area in pixels, not scaled by the pixel size. Default **30**; **0** keeps every object. Changing it re-segments.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.min_size` | `30` |
+
+#### Flow threshold
+
+**Why it is here.** It can remove badly formed masks on images where Omnipose draws some; it is off because it did not help on crowded chambers.
+
+**What it does.** Omnipose drops a mask whose shape disagrees with the flow field it was drawn from by more than this. Default **0** = the check is off. On 12 crowded frames 0.4 gave no better masks for tracking and took 80% longer. Changing it re-segments.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.flow_threshold` | `0.0` |
+
+#### Phase model
+
+**Why it is here.** The built-in model was trained on other people's images; one trained on yours may outline your cells better.
+
+**What it does.** The network that outlines cells in Phase. Blank = `bact_phase_omni`. Type another built-in (`bact_fluor_omni`, `worm_omni`, `worm_bact_omni`, `worm_high_res_omni`, `cyto2_omni`) or the path of a model file you trained with Omnipose; a relative path starts at the experiment folder. A name or path that does not exist is refused. Changing it, or retraining the file, re-segments.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.model_phase` | blank |
+
+#### Fluorescence model
+
+**Why it is here.** Under the Validated identity rule the fluorescence masks are the evidence for which strain a cell is, so a better model there can improve those calls.
+
+**What it does.** As the Phase model, for the fluorescence images Omnipose segments. Blank = `bact_fluor_omni`. It is used only for the channels ticked under **Applies to**, which starts as Phase alone, so tick the fluorescence channel too; the threshold, tiling and the other settings here then apply to it as well.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.model_fluorescence` | blank |
+
 #### Omnipose knob channels
 
 **Why it is here.** The tuned Omnipose settings help on Phase but can hurt on a fluorescence channel, so you choose where they apply.
 
-**What it does.** Channels the threshold, tiling and pre-smooth apply to; others keep the defaults. Default **Phase** only — on mCherry, -4 / untiled can mask a whole empty frame. Changing it re-segments.
+**What it does.** Channels the Omnipose settings here apply to, the models included; others keep the defaults. Default **Phase** only — on mCherry, -4 / untiled can mask a whole empty frame. Changing it re-segments.
 
 | Config key | Default |
 |---|---|
@@ -1167,7 +1217,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Each channel needs a colour and brightness that show its cells clearly next to the others.
 
-**What it does.** Colour, opacity and tint per channel. The text field takes any colour the movies read (`#RRGGBB`, `rgba()`, `hsl()`, `white`…); one they cannot (`oklch()`, `color()`) is marked, and the swatch's colour is saved instead. **Natural** draws the channel untinted and unboosted — e.g. a plain Phase under tinted fluorescence. **Range** (fluorescence only): the min drawn as black and the max as full colour, the same on every frame and position. Blank = each frame stretched between its own darkest and brightest pixels, which for a dim channel turns the background grey and its noise into speckle. The unit beside it (`range_unit`) says what the two numbers are in: *counts* (raw counts for an image; counts above the paint background for cells) or *pct*, percentiles 0–100 of the experiment's readings (every cell reading for cells; a sample of the crop's pixels over a few frames of each position, for an image), turned into counts once per movie run over every position it renders. Switching to pct with the fields empty proposes 99 and 99.9, a good start. To choose, read the histogram the preview draws under the row (log scale, the experiment's readings, the min and max as lines with the counts they map): put the min where the dark bulk ends and the max inside the bright tail. The preview also lists this frame's counts. **Blur**: a blur in pixels before display (1–2 calms a dim channel's speckle; 0 = none). **Paint** (`paint`): *image* draws the frame's pixels; *cells* fills each tracked cell with its reporter mean minus a background, read from the lineage table (nothing re-measured), with the background (`paint_background`) *gap* (between the cells), *outside* (beyond the crop rectangle) or *local* (the cell-free pixels around each cell) named on every frame. Cells needs `fluorescence_is_expression`, a lineage run, a crop/stab or LIF source, and a range, here in counts *above the background* (the preview then lists the cells' readings); a cell with no reading is drawn grey. Where it cannot paint cells the channel is drawn as its image and the frame and the preview say why.
+**What it does.** Colour, opacity and tint per channel. The text field takes any colour the movies read (`#RRGGBB`, `rgba()`, `hsl()`, `white`…); one they cannot (`oklch()`, `color()`) is marked, and the swatch's colour is saved instead. **Natural** draws the channel untinted and unboosted — e.g. a plain Phase under tinted fluorescence. **Range** (fluorescence only): the min drawn as black and the max as full colour, the same on every frame and position. Blank = each frame stretched between its own darkest and brightest pixels, which for a dim channel turns the background grey and its noise into speckle. The unit beside it (`range_unit`) says what the two numbers are in: *counts* (raw counts for an image; counts above the paint background for cells) or *pct*, percentiles 0–100 of the experiment's readings (every cell reading for cells; a sample of the crop's pixels over a few frames of each position, for an image), turned into counts once per movie run over every position it renders. Switching to pct with the fields empty proposes 99 and 99.9, a good start. To choose, read the histogram the preview draws under the row (log scale, the experiment's readings, the min and max as lines with the counts they map): put the min where the dark bulk ends and the max inside the bright tail. The preview also lists this frame's counts. **Blur**: a blur in pixels before display (1–2 calms a dim channel's speckle; 0 = none). **Paint** (`paint`): *image* draws the frame's pixels; *cells* fills each tracked cell with its reporter mean minus a background, read from the lineage table (nothing re-measured), with the background (`paint_background`) *gap* (between the cells), *outside* (beyond the crop rectangle), *local* (the cell-free pixels around each cell) or *band* (the cell-free pixels at the cell's depth, across the chamber) named on every frame. Cells needs `fluorescence_is_expression`, a lineage run, a crop/stab or LIF source, and a range, here in counts *above the background* (the preview then lists the cells' readings); a cell with no reading is drawn grey. Where it cannot paint cells the channel is drawn as its image and the frame and the preview say why.
 
 | Config key | Default |
 |---|---|

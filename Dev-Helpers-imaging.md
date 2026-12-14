@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.imaging`
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -51,6 +51,12 @@ class DenoisedSourceMissing(ValueError)
 
 A configured denoising's output is not there, but another method's is.
 
+### `_helpers.PARAMS_SCOPE`
+
+```python
+PARAMS_SCOPE = 'denoise+geometry'
+```
+
 ### `_helpers.WAVELET_MODES`
 
 ```python
@@ -73,10 +79,19 @@ def _apply_shift_and_crop(
     tx: float,
     ty: float,
     roi: tuple[int, int, int, int] | None,
+    *,
+    rotation_deg: float,
 ) -> np.ndarray
 ```
 
-Translate *image* by (tx, ty) then crop to *roi* (x, y, w, h).
+Turn *image* by *rotation_deg*, translate by (tx, ty), crop to *roi* (x, y, w, h).
+
+``rotation_deg`` is required, never defaulted: every caller resolves it
+(`_rotation_from_config`), so a site that forgot it fails loudly instead of
+reading an unturned frame through a turned crop. At 0 the path
+is the one that existed before rotation, byte for byte. Otherwise the turn
+and the shift are ONE warp (one interpolation), written straight into the
+crop's window; the border reflects, as a shift's always has.
 
 ### `_helpers._apply_wavelet`
 
@@ -152,6 +167,53 @@ def _denoise_image(
 
 *No docstring.*
 
+### `_helpers._denoise_record_params`
+
+```python
+def _denoise_record_params(
+    *,
+    method: str,
+    params: dict[str, Any],
+    denoise: bool,
+    geometry: dict[str, Any],
+    legacy: bool = False,
+    restores_contrast: bool = False,
+) -> dict[str, Any]
+```
+
+The parameter set a record's hash covers — one door for writer and reader.
+
+``legacy=True`` reproduces the pre-`PARAMS_SCOPE` set, which is what an
+existing record hashed. Migration policy: a record with no scope marker is
+compared against that narrower set, so every experiment denoised before the
+geometry joined the contract keeps verifying as it did, and only records
+written from now on are held to the wider one. There is no re-denoise and no
+silent flip of the optional input-fingerprint check.
+
+``restores_contrast`` (a raw export stretched on read) is recorded
+only when true, so a stretched experiment's record does not move and frames
+denoised from a raw export by code from before the door read as stale.
+
+### `_helpers._denoised_set_verdicts`
+
+```python
+def _denoised_set_verdicts(
+    folder: Path,
+    method: str,
+    params: dict[str, Any],
+    switch: str,
+) -> Iterator[tuple[str, Path, dict[str, Any] | None, str]]
+```
+
+``(rel, channel dir, record, verdict)`` for each channel set in ``folder``.
+
+The verdict is ``"genuine"`` (its record hashed ``switch`` as ``false``),
+``"quoted"`` (as the string ``"false"``) or ``"undetermined"`` (no denoising
+record, or one matching neither). Every directory holding a frame or a
+record is a set, `Verifications/` included; a symlinked directory is not
+walked into. Read only: the one proof the removal and segmentation's
+refusal share.
+
 ### `_helpers._find_phase_channel_dir`
 
 ```python
@@ -172,6 +234,29 @@ def _find_sample_image_in_tiff_root(tiff_root: Path, pos_name: str) -> Path | No
 
 *No docstring.*
 
+### `_helpers._geometry_params`
+
+```python
+def _geometry_params(config: Mapping[str, Any] | None, pos_name: str) -> dict[str, Any]
+```
+
+The crop/stabilisation identity the outputs were produced under.
+
+Denoising APPLIES the crop ROI and the stabilisation shifts to every frame it
+writes, so the geometry is as much a content-affecting parameter as the
+wavelet level — but the record used to carry the method alone.
+Halving `cropping_rect` and not re-running left every path, count and
+fingerprint check passing over images in the old coordinate system, and
+`segmentation` consumes a denoised channel as ALREADY transformed
+(`apply_transform=False`), so the next stage cannot repair it.
+
+Both values are read from the config, never computed: the verifier must not
+call `_load_stab_shifts`, which is the compute-capable door and would run an
+ECC recompute from a read-only check. The stabilisation RECT is what a user
+edits, and the shifts are derived from it, so it is the identity that answers
+"was this produced under the current geometry?" without forcing the
+per-frame input fingerprint on as a side effect.
+
 ### `_helpers._load_image`
 
 ```python
@@ -184,7 +269,8 @@ Read a TIFF via tifffile, preserving the native dtype.
 segmentation). ``mode="gray"`` collapses a 3-channel RGB image to 2D by
 averaging the colour axis (used by optical flow); 2-D inputs such as masks
 pass through unchanged. tifffile yields true RGB order for colour TIFFs, so
-no BGR↔RGB swap is needed. Returns None on an unreadable or empty file.
+no BGR↔RGB swap is needed. Returns None on an unreadable or empty file, and on
+one holding a stack of images, which is no frame.
 
 ### `_helpers._load_stab_shifts`
 
@@ -247,6 +333,24 @@ def _prepare_ecc_input(region: np.ndarray) -> np.ndarray | None
 ```
 
 *No docstring.*
+
+### `_helpers._quoted_false_folders`
+
+```python
+def _quoted_false_folders(
+    source_dir: Path,
+    method: str,
+    params: dict[str, Any],
+) -> list[tuple[str, Path]]
+```
+
+``[(switch, folder)]`` on disk that a switch quoted as ``"false"`` named.
+
+A switch given as the string ``"false"`` ran as ON (``bool("false")`` is true)
+before the stage refused it, in the folder a genuine ``false``
+names, since `method_directory_name` spells both alike. The folder is looked
+for whichever way the switch is set now: with it off it is this run's own
+folder, with it on a sibling.
 
 ### `_helpers._read_stab_shifts_cached`
 
@@ -422,6 +526,32 @@ absent = every selected channel). An untargeted channel is only mirrored
 
 - `config`: The experiment config; ``denoising.channels`` (read through ``resolve_denoise_channels``) and the selected channels are read, the reporter channels left out when ``acquisition.fluorescence_is_expression`` is on.
 
+### `_helpers.denoised_geometry_refusal`
+
+```python
+def denoised_geometry_refusal(
+    config: Mapping[str, Any],
+    pos_name: str,
+    ch_dir: Path,
+) -> str | None
+```
+
+Why a denoised channel set was cut under other geometry than now, or None.
+
+Denoising applies the crop, the stabilisation and the image's turn to every
+frame it writes and records them (`_geometry_params`), and a reader such as
+`segmentation.use_denoised` takes the frames as already cut, so rectangles
+edited since gave masks in the old coordinates until denoising was rerun. The comparison is against the record the set's own run wrote,
+so a reader asks it without moving its own resume record. Silent on no
+record, a record from before the geometry joined the contract (no
+`PARAMS_SCOPE` marker) or one carrying no geometry.
+
+**Args:**
+
+- `config`: The experiment config.
+- `pos_name`: The position or chamber the set belongs to.
+- `ch_dir`: The channel's denoised directory, which holds the record.
+
 ### `_helpers.denoising_param_refusal`
 
 ```python
@@ -556,6 +686,59 @@ rectangle was drawn on a frame the export no longer holds.
 
 - `pos_dir`: One position's export directory, ``Tiff/PosNN/``; its Phase channel's TIFF names give the numbers.
 
+### `_helpers.quoted_false_sets_read`
+
+```python
+def quoted_false_sets_read(
+    config: Mapping[str, Any],
+    denoised_root: Path,
+) -> tuple[str, list[str]] | None
+```
+
+``(switch, channel sets)`` a quoted ``"false"`` wrote where a reader looks.
+
+``denoised_root`` is the folder `find_denoised_root` gave a reader of the
+configured denoising. When it is also the folder a switch given as the
+string ``"false"`` names, the channel sets whose records prove that string
+(fast mode ran ON there) are returned, those under `Verifications/` left
+out, as no reader of the real tree reads them; ``None`` when there are none.
+Read only: the next real denoising run removes them.
+
+**Args:**
+
+- `config`: The experiment config; `paths.source_directory` and the `denoising` section are read.
+- `denoised_root`: The denoised folder the reader would read.
+
+### `_helpers.raw_tiffs_refusal`
+
+```python
+def raw_tiffs_refusal(
+    config: Mapping[str, Any],
+    pos_name: str,
+    tiff_root: Path,
+    channels: Iterable[str],
+) -> str | None
+```
+
+Why ``pos_name``'s raw TIFFs cannot be read as one image per frame, or ``None``.
+
+Two files of a channel whose names end in one frame number are one frame to
+every stage: drift correction switched itself off for the position, or a
+strain got no masks, at rc=0. A file holding a stack was read
+as one image, which gave empty masks at rc=0. An export never
+writes either; TIFFs made elsewhere can. Asked beside
+`crop_stab_geometry_refusal` by every stage that reads the raw frames; the
+caller fails THAT position with the message. ``Phase`` is always asked: the
+drift correction of every channel is measured on it. Only a channel's first
+file is opened; a stack further on is an unreadable frame (`_load_image`).
+
+**Args:**
+
+- `config`: The experiment config; it names a chamber's source image.
+- `pos_name`: The position or chamber to ask about.
+- `tiff_root`: The raw ``Tiff/`` root.
+- `channels`: The channels the stage reads; one with no folder is skipped.
+
 ### `_helpers.resolve_denoise_channels`
 
 ```python
@@ -618,3 +801,28 @@ and an unknown value warns once and gives the default.
 **Args:**
 
 - `params`: The wavelet method's parameters (``denoising.params``).
+
+### `_helpers.rotate_frame`
+
+```python
+def rotate_frame(
+    image: np.ndarray,
+    rotation_deg: float,
+    *,
+    fill: str = 'reflect',
+) -> np.ndarray
+```
+
+*image* turned by *rotation_deg* about its centre, on a canvas of its size.
+
+`friendchip.image.rotation.rotation_matrix`, bilinear, as
+`_apply_shift_and_crop` turns a frame. At 0 the image is returned as it is.
+``fill`` is what the empty corners get: ``"reflect"`` (the stages' border,
+as a shift's) or ``"zero"`` (the Crop / Stab page's picture, so a user sees
+where no pixel was imaged). A rect the bounds test accepts never reaches them.
+
+**Args:**
+
+- `image`: The frame, as read.
+- `rotation_deg`: The image's turn in degrees (`_rotation_from_config`).
+- `fill`: ``"reflect"`` or ``"zero"``.

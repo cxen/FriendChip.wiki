@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.cleanup`
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -19,6 +19,21 @@ enough: the file must carry the AppleDouble magic and be small.
 
 `sweep_superseded_tracking` takes the per-split tracking folders a re-track over the
 whole movie left beside the new tree, once that tree's lineage is built.
+
+`sweep_left_out_stale_cuts` takes the stale cuts, ``lineage/splits/<split>/`` of a
+whole-movie lineage, of the splits ``growth_analysis.selected_splits`` leaves out:
+every stage refuses them and no stage cuts them again. Which they are is the
+stages' own rule (`left_out_stale_cuts`), so the cleanup removes exactly what a
+stage refuses as left out.
+
+Both tracking sweeps list a folder for removal only when no path component from
+the experiment's ``Tracking/`` (itself included) down to the folder is a symbolic
+link (`reached_through_link`): a scratch copy of an experiment may link its
+``Tracking/``, a position, a channel or a ``lineage/`` into the real one, and
+removing through that link would delete in the real tree. Such a folder is in
+``skipped``, neither followed nor removed. The same rule guards
+segmentation's mask removers, `friendchip cleanup --config`'s absent-channel
+sweep among them.
 
 ### `_helpers.friendchip_tempdir`
 

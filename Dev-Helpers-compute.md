@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.compute`
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -278,7 +278,9 @@ frame stack in host RAM, so the footprint scales with ``pixels × frames`` — b
 it also carries a fixed cost that does not: the interpreter, the model weights,
 the framework's own buffers. Three direct per-worker RSS measurements of a
 segmentation run put that at **1.31 GiB + 6.34 MiB/frame** (40 → 1.56 GiB,
-120 → 2.06, 363 → 3.56; linear to three figures).
+120 → 2.06, 363 → 3.56; linear to three figures). An 811-frame movie's worker
+peaked above that line (7.39 GiB), so the segmentation slope is set to cover it
+and over-reserves the short clips a little (`SEGMENTATION_BUDGET`).
 
 The old form was ``max(floor, pixels × frames × bpp)``, and no constant fixes
 it: fit ``bpp`` at full length and the middle of the range is under-reserved;

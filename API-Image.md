@@ -1,9 +1,10 @@
 # API: Image
 
-*Generated from the source (v1.0.4, commit `v1.0.4`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.1.0, commit `v1.1.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.image.channels`](#friendchipimagechannels)
 - [`friendchip.image.contrast`](#friendchipimagecontrast)
+- [`friendchip.image.rotation`](#friendchipimagerotation)
 
 ## `friendchip.image.channels`
 
@@ -548,3 +549,122 @@ Apply the legacy export contrast transform.
 
 - `image`: The frame to transform; not mutated.
 - `is_phase`: ``True`` for a phase/transmitted-light channel (centre-region 0.1-99.9 percentile stretch, then gamma 0.6); ``False`` for fluorescence (whole-frame 0.1-99.9 percentile stretch).
+
+## `friendchip.image.rotation`
+
+The one rotation that straightens a chip imaged off-axis.
+
+### `image.rotation.MAX_ROTATION_DEG`
+
+```python
+MAX_ROTATION_DEG = 10.0
+```
+
+The largest turn accepted, in degrees either way. Straightening a chip needs a few degrees; a quarter turn is a different acquisition, not a misalignment.
+
+### `image.rotation.ROTATION_KEY`
+
+```python
+ROTATION_KEY = 'image_rotation_deg'
+```
+
+Config key: ``crop_stabilisation.<ROTATION_KEY>`` maps an exported image's name (``PosNN``) to its angle. Keyed by IMAGE, never by chamber: the chambers of an image share its frame, and their crops are compared in it.
+
+### `image.rotation.rotation_refusal`
+
+```python
+def rotation_refusal(value: object) -> str | None
+```
+
+Why ``value`` is not an angle this module accepts, or ``None``.
+
+A number (never a bool), finite, within ``MAX_ROTATION_DEG`` either way.
+
+**Args:**
+
+- `value`: The angle as written in the config or sent by the webapp.
+
+### `image.rotation.rotation_matrix`
+
+```python
+def rotation_matrix(angle_deg: float, shape: Sequence[int]) -> np.ndarray
+```
+
+The 2x3 affine matrix turning a frame of ``shape`` by ``angle_deg``.
+
+About the frame's centre pixel ``((w - 1) / 2, (h - 1) / 2)``; a positive
+angle turns the image counter-clockwise as displayed (y down), as
+``cv2.getRotationMatrix2D`` does. Maps a source pixel to its turned place:
+``turned = M[:, :2] @ source + M[:, 2]``. The canvas keeps the frame's size.
+
+**Args:**
+
+- `angle_deg`: The turn in degrees.
+- `shape`: The frame's shape, ``(height, width, ...)``.
+
+### `image.rotation.source_points`
+
+```python
+def source_points(
+    points: np.ndarray,
+    angle_deg: float,
+    shape: Sequence[int],
+) -> np.ndarray
+```
+
+Where turned-frame ``points`` (N x 2, ``x, y``) come from in the source frame.
+
+**Args:**
+
+- `points`: Pixel positions in the turned frame, one ``(x, y)`` per row.
+- `angle_deg`: The turn in degrees.
+- `shape`: The source frame's shape, ``(height, width, ...)``.
+
+### `image.rotation.rect_leaves_source`
+
+```python
+def rect_leaves_source(
+    rect: Sequence[int],
+    angle_deg: float,
+    shape: Sequence[int],
+) -> bool
+```
+
+True when a turned-frame rect covers pixels the source frame never held.
+
+Turning a frame leaves its corners empty; a crop or stabilisation rectangle
+reaching into them would read pixels made up at the border, not imaged. The
+rect's four corner pixel centres are mapped back to the source frame (the
+rect and the frame are convex, so the corners decide). At 0 degrees this
+is the plain bounds test.
+
+**Args:**
+
+- `rect`: ``[left, top, right, bottom]`` in the turned frame, right and bottom exclusive.
+- `angle_deg`: The turn in degrees.
+- `shape`: The source frame's shape, ``(height, width, ...)``.
+
+### `image.rotation.fit_columns`
+
+```python
+def fit_columns(
+    rect: Sequence[int],
+    angle_deg: float,
+    shape: Sequence[int],
+) -> list[int] | None
+```
+
+``rect`` with its left and right edges pulled in to the imaged columns.
+
+A stabilisation rectangle is a full-width strip over the label band; on a
+turned frame its ends reach the empty corners. Only the x-extent changes, the
+band (what the registration reads) stays. The imaged region is convex, so its
+columns over the rect's rows are the intersection of its first and last row's.
+``None`` when no column is imaged on every row. Unchanged at 0 degrees, or
+when it already fits.
+
+**Args:**
+
+- `rect`: ``[left, top, right, bottom]`` in the turned frame, right and bottom exclusive.
+- `angle_deg`: The turn in degrees.
+- `shape`: The source frame's shape, ``(height, width, ...)``.
