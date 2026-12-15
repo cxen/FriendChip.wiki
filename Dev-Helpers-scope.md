@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.scope`
 
-*Generated from the source (v1.2.0, commit `v1.2.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -776,9 +776,9 @@ def _depth_um(
 
 The one door for a reported chamber depth (µm) from raw centroid-y.
 
-Orientation from ``_chamber_orientation``, depth through ``_opening_depth_um``.
-All-NaN (same shape) when the orientation cannot be resolved — a wrong depth is
-worse than a missing one.
+Orientation and back-wall buffer from `back_wall.chamber_anchor`, depth
+through ``_opening_depth_um``. All-NaN (same shape) when the orientation cannot
+be resolved — a wrong depth is worse than a missing one.
 
 ### `_helpers._discover_midap_dirs`
 
@@ -992,16 +992,20 @@ def _opening_depth_um(
     crop_height_px: float,
     pixel_size_um: float,
     chamber_depth_um: float,
+    *,
+    back_buffer_px: float,
 ) -> Any
 ```
 
 Reported chamber depth (µm): within-crop depth plus the crop's offset.
 
 The crop ROI excludes the entrance, so the within-crop depth is short of the
-true depth by ``depth_offset_um = chamber_depth_um − crop_height_um`` (a
-per-position constant). The arithmetic runs in ``growth_depth_analysis``'s
-order — px × pixel size, then + offset — so the two agree to the last bit.
-Pure: workers that do not carry the config call this one.
+true depth by `depth_offset_um` (a per-position constant). The arithmetic
+runs in ``growth_depth_analysis``'s order — px × pixel size, then + offset —
+so the two agree to the last bit. ``back_buffer_px`` is how far the crop's
+closed edge lies past the back wall (`back_wall.chamber_anchor`),
+required so that no caller anchors on the crop edge by leaving it out. Pure:
+workers that do not carry the config call this one.
 
 ### `_helpers._parse_frame_range`
 
@@ -1951,19 +1955,22 @@ def depth_offset_um(
     crop_height_px: float,
     pixel_size_um: float,
     chamber_depth_um: float,
+    *,
+    back_buffer_px: float,
 ) -> float
 ```
 
 How far the imaged opening edge sits inside the true chamber mouth (µm):
-``chamber_depth_um − crop_height_px × pixel_size_um``. The one spelling of the
-N4 anchor, for a caller that places depths on an axis rather than per cell
-(optical_flow's kymograph rows).
+``chamber_depth_um − (crop_height_px − back_buffer_px) × pixel_size_um``, the
+crop measured from the chamber's back WALL, not its own closed edge. The one spelling of the N4 anchor, for a caller that places
+depths on an axis rather than per cell (optical_flow's kymograph rows).
 
 **Args:**
 
 - `crop_height_px`: The crop rectangle's height along the chamber axis, in pixels.
 - `pixel_size_um`: The pixel size in µm.
 - `chamber_depth_um`: The nominal chamber depth in µm (`chamber.chamber_depth_microns`).
+- `back_buffer_px`: How far the crop's closed edge lies past the back wall, in pixels (`back_wall.chamber_anchor`; 0 = on the wall).
 
 ### `_helpers.display_position`
 

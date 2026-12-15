@@ -1,6 +1,6 @@
 # API: Runners
 
-*Generated from the source (v1.2.0, commit `v1.2.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.runners.accessory_masks`](#friendchiprunnersaccessory_masks)
 - [`friendchip.runners.bio2tiff`](#friendchiprunnersbio2tiff)
@@ -5833,6 +5833,7 @@ def measure_pair(
     frame_indices: tuple[Any, Any],
     distances_um: Sequence[float],
     pixel_size_um: float,
+    window: tuple[int, int, int, int] = (0, 0, 0, 0),
 ) -> tuple[pd.DataFrame, pd.DataFrame]
 ```
 
@@ -5849,6 +5850,7 @@ is NaN. Pure: no I/O, so the stage worker and the tests share it.
 - `frame_indices`: Each stack's `FrameIndex`, mapping an absolute frame number to its stack index.
 - `distances_um`: The distances to measure at, in µm; one partner and one own fraction column each.
 - `pixel_size_um`: The image's pixel size in µm/px, which turns each distance into a disk radius in px.
+- `window`: Pixels of the crop past the chamber's walls, ``(top, bottom, left, right)``, which every disk leaves out (`chamber_window`); all 0 is the whole frame.
 
 ### `runners.proximity.run`
 

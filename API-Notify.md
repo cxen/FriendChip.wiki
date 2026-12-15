@@ -1,6 +1,6 @@
 # API: Notify
 
-*Generated from the source (v1.2.0, commit `v1.2.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.notify`](#friendchipnotify)
 - [`friendchip.notify.outbox`](#friendchipnotifyoutbox)

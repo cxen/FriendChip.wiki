@@ -1,8 +1,30 @@
 # API: Runner helpers
 
-*Generated from the source (v1.2.0, commit `v1.2.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 The public names of `friendchip.runners._helpers`, by submodule. Each links to its full entry in the Developer reference, which also lists the underscore helpers.
+
+## [`back_wall`](Dev-Helpers-back_wall)
+
+Where a chamber's back wall sits inside its crop.
+
+| Name | Summary |
+|---|---|
+| [`BACK_WALL_MAX_PX`](Dev-Helpers-back_wall#_helpersback_wall_max_px) | The largest buffer, either way, read as a wall: drawn crops measure -8 to +13 px; past this a reading is a cell front or a feature in the substrate, not the wall. |
+| [`BACK_WALL_METHOD`](Dev-Helpers-back_wall#_helpersback_wall_method) | The method's name, in every record: a changed method re-measures. |
+| [`BackWall`](Dev-Helpers-back_wall#_helpersbackwall) | One chamber's reading. |
+| [`ChamberAnchor`](Dev-Helpers-back_wall#_helperschamberanchor) | Everything a depth needs from the crop: which edge opens, the crop's height and the back-wall buffer, all in pixels of the turned frame. |
+| [`ChamberWindow`](Dev-Helpers-back_wall#_helperschamberwindow) | Whole pixels of the crop past each wall, which the density disks leave out: ``top`` / ``bottom`` rows and ``left`` / ``right`` columns. |
+| [`SideWall`](Dev-Helpers-back_wall#_helperssidewall) | One side wall's reading: how far the crop's side edge lies past the wall (negative: the crop stops inside the chamber), 0 when unmeasured. |
+| [`anchor_record`](Dev-Helpers-back_wall#_helpersanchor_record) | An anchor as a stage's record holds it: ``[side, crop height]`` while the wall is unmeasured, exactly what a record held before the wall was measured, and ``[side, crop height, buffer]`` once it is, so a measured buffer (0 included) reads every earlier record as stale and an unmeasured one does not. |
+| [`back_wall_record_path`](Dev-Helpers-back_wall#_helpersback_wall_record_path) | Where *pos_name*'s reading is cached: its image's ``meta/``, a chamber's file named for the chamber (two chambers of one image have their own crops). |
+| [`chamber_anchor`](Dev-Helpers-back_wall#_helperschamber_anchor) | `_chamber_orientation` with the back-wall buffer: everything a reported depth needs (`scope._opening_depth_um`). |
+| [`chamber_anchors_record`](Dev-Helpers-back_wall#_helperschamber_anchors_record) | Every cropped position's MEASURED anchor (`anchor_record`), for a stage whose depths pool positions it does not list (partner_effect); empty while no wall is measured. |
+| [`chamber_window`](Dev-Helpers-back_wall#_helperschamber_window) | The pixels of *pos_name*'s crop past its back and side walls, which the density disks leave out. |
+| [`cropped_positions`](Dev-Helpers-back_wall#_helperscropped_positions) | Every position the config draws a crop for, sorted by name. |
+| [`measure_back_walls`](Dev-Helpers-back_wall#_helpersmeasure_back_walls) | Measure each position's back wall where its record is missing or stale, and write the record. |
+| [`side_from_profile`](Dev-Helpers-back_wall#_helpersside_from_profile) | Read one side wall's buffer from a per-column texture profile, as `wall_from_profile` reads the back wall: walking in from the substrate, the first column through the midpoint between the outside's level and the chamber's (its central half of columns), bounded by `BACK_WALL_MAX_PX`. |
+| [`wall_from_profile`](Dev-Helpers-back_wall#_helperswall_from_profile) | Read the back-wall buffer from a per-row texture profile. |
 
 ## [`cleanup`](Dev-Helpers-cleanup)
 
@@ -541,7 +563,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`crop_stab_geometry_refusal`](Dev-Helpers-scope#_helperscrop_stab_geometry_refusal) | Check a position's crop/stab rectangles where a stage APPLIES them. |
 | [`declared_interval_min`](Dev-Helpers-scope#_helpersdeclared_interval_min) | ``<section>.time_between_images_min`` in minutes, or None when it is unset. |
 | [`depth_axis_label`](Dev-Helpers-scope#_helpersdepth_axis_label) | The one wording for a depth axis or column: zero is the true opening, and the offset that places it there assumes the nominal chamber depth. |
-| [`depth_offset_um`](Dev-Helpers-scope#_helpersdepth_offset_um) | How far the imaged opening edge sits inside the true chamber mouth (µm): ``chamber_depth_um − crop_height_px × pixel_size_um``. |
+| [`depth_offset_um`](Dev-Helpers-scope#_helpersdepth_offset_um) | How far the imaged opening edge sits inside the true chamber mouth (µm): ``chamber_depth_um − (crop_height_px − back_buffer_px) × pixel_size_um``, the crop measured from the chamber's back WALL, not its own closed edge. |
 | [`display_position`](Dev-Helpers-scope#_helpersdisplay_position) | How a position is shown: its name (``Pos02-02`` for a chamber). |
 | [`display_position_list`](Dev-Helpers-scope#_helpersdisplay_position_list) | Position numbers shown for a reader, joined: ``"Pos01, Pos02-02"``. |
 | [`display_position_names`](Dev-Helpers-scope#_helpersdisplay_position_names) | ``text`` with each ``PosNNN`` name in it shown through ``labels``. |

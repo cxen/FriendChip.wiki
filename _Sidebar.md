@@ -75,6 +75,7 @@
 
 **Developer reference**
 - [[_helpers.allocation|Dev-Helpers-allocation]]
+- [[_helpers.back_wall|Dev-Helpers-back_wall]]
 - [[_helpers.cleanup|Dev-Helpers-cleanup]]
 - [[_helpers.colour|Dev-Helpers-colour]]
 - [[_helpers.compute|Dev-Helpers-compute]]

@@ -1125,11 +1125,11 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** On a shared computer a run that takes all the free memory can crash its own or other people's work; this limits its share.
 
-**What it does.** Share of the currently free RAM a run may commit (default 0.40). Lower it on a shared machine. **0** commits none, so a RAM-sized stage runs one job at a time; **1** commits all of it above the reserve.
+**What it does.** Share of the currently free RAM a run may commit (default 0.75). Lower it on a shared machine. **0** commits none, so a RAM-sized stage runs one job at a time; **1** commits all of it above the reserve.
 
 | Config key | Default |
 |---|---|
-| `compute.ram_headroom_frac` | `0.4` |
+| `compute.ram_headroom_frac` | `0.75` |
 
 #### RAM reserve
 

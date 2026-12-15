@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.density`
 
-*Generated from the source (v1.2.0, commit `v1.2.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -15,7 +15,12 @@ cell, from different input tables. This module fixes each of those choices once:
 
 * **Centroid**: ``np.rint`` of the table's ``x``/``y`` (:func:`centroid_pixels`).
 * **Denominator**: the disk's IN-FRAME pixels (a disk clipped by the frame edge
-  divides by what it can see, never by πR²).
+  divides by what it can see, never by πR²), inside the CHAMBER: a crop drawn
+  with a margin past a wall holds background there, and every count and area
+  leaves out the chamber's window (`back_wall.chamber_window`). A
+  window of all 0 is the whole frame, the rule before the walls were measured,
+  so a chamber with no measured margin measures exactly as before; a record
+  names the window only where it clips.
 * **Own density excludes the focal cell** (Applet parity: its ``--exclude_self``
   is ``store_true`` with default ``True``). The focal cell's pixels inside the
   disk are subtracted by LABEL, so the own mask must be a label image whose ids
@@ -60,10 +65,15 @@ the caller casts to the dtype its downstream arithmetic always used.
 #### `_helpers.DiskSampler.frame`
 
 ```python
-def frame(mask: np.ndarray) -> FrameDiskSampler
+def frame(mask: np.ndarray, *, window: tuple[int, int, int, int]) -> FrameDiskSampler
 ```
 
 A handle that prefix-sums *mask* once and serves every radius from it.
+
+**Args:**
+
+- `mask`: The frame's mask or label image (non-zero = occupied).
+- `window`: Pixels past the chamber's walls to leave out, ``(top, bottom, left, right)`` (`back_wall.chamber_window`); all 0 is the whole frame. Required, so no caller forgets the walls.
 
 ### `_helpers.FrameDiskSampler`
 
@@ -73,6 +83,7 @@ class FrameDiskSampler
     rowcum: np.ndarray,
     shape: tuple[int, int],
     spans: dict[float, tuple[np.ndarray, np.ndarray]],
+    bounds: tuple[int, int, int, int] | None = None,
 ) -> None
 ```
 

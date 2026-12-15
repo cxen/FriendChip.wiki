@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.compute`
 
-*Generated from the source (v1.2.0, commit `v1.2.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -113,7 +113,7 @@ def _auto_ram_jobs(
     *,
     ceiling: int,
     n_jobs: int,
-    headroom_frac: float = 0.4,
+    headroom_frac: float = _RAM_HEADROOM_FALLBACK,
     reserve_bytes: int = 0,
     available_bytes: int | None = None,
 ) -> int
@@ -428,11 +428,11 @@ The one read of the two shared-box knobs, for ``run_jobs_parallel``,
 ``_plan_gpu_execution`` and bio2tiff. ``ram_headroom_frac: 0`` is a real
 setting, not "unset": no share of free RAM, so ``_auto_ram_jobs`` admits its
 one-job floor alone — one job at a time. Only ``None`` or a missing key takes
-the fallback (0.40, and no reserve). A reserve that is not a number reads as
+the fallback (0.75, and no reserve). A reserve that is not a number reads as
 the shipped reserve, never as none: a typo must not turn the shared-box
 courtesy off. So does a NaN or infinite one, named: ``int``
 raised on it, stopping every stage that sizes by RAM. A NaN or
-infinite headroom is named and read as the 0.40: a NaN one took the one-job
+infinite headroom is named and read as the fallback: a NaN one took the one-job
 floor unnamed, an infinite one raised in ``_auto_ram_jobs``. A
 reserve too large to count in bytes reads as an infinite one does.
 A finite value out of range reads as its infinite neighbour does, named: a
