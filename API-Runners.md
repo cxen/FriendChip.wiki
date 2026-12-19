@@ -1,6 +1,6 @@
 # API: Runners
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.runners.accessory_masks`](#friendchiprunnersaccessory_masks)
 - [`friendchip.runners.bio2tiff`](#friendchiprunnersbio2tiff)
@@ -1580,7 +1580,29 @@ The speed column of the table, in µm per hour, positive toward the exit.
 EXIT_SPEED_NOTE = ...
 ```
 
-What a speed figure shows, written on each so it reads without the wiki.
+What a speed figure computes and what its lines mean, in two lines at most; the clock and the reading are the wiki's.
+
+### `runners.growth_depth_analysis.EXIT_SPEED_AXIS_LABEL`
+
+```python
+EXIT_SPEED_AXIS_LABEL = 'Speed toward the opening (µm h⁻¹, + = toward it)'
+```
+
+The speed figure's y axis and title. The code's word for the chamber's one way out is "the opening", the depth axis's zero ("Depth from the opening"), never the lab's "exit"; the table's names keep ``exit``.
+
+### `runners.growth_depth_analysis.EXIT_SPEED_TITLE`
+
+```python
+EXIT_SPEED_TITLE = 'speed toward the opening vs chamber depth'
+```
+
+### `runners.growth_depth_analysis.LEGEND_LABEL_WIDTH_IN`
+
+```python
+LEGEND_LABEL_WIDTH_IN = 2.4
+```
+
+A level-key legend beside the panel: its labels' wrap width in inches. A level name can run to 45 characters and more; wrapped, it makes the legend taller, never the figure much wider.
 
 ### `runners.growth_depth_analysis.MAP_TABLE_STEM`
 
@@ -1596,7 +1618,21 @@ The whole-movie maps live at the whole chamber's depth_analysis ROOT, not in a s
 STATUS_LEGEND = ...
 ```
 
-What the bar above a panel means, written on every figure that draws one, so the figure reads without the wiki. Every kind in `_STATUS_COLOURS` is named (`TheFigureKeysAreExplainedTests`).
+What the bar above a panel means, a one-line key on every figure that draws one. Every kind in `_STATUS_COLOURS` is named (`TheFigureKeysAreExplainedTests`); where the record comes from is the wiki's.
+
+### `runners.growth_depth_analysis.MAP_TIME_SINCE_CONDITION`
+
+```python
+MAP_TIME_SINCE_CONDITION = 'each condition began'
+```
+
+The depth x time maps' time axis restarts at each segment's first frame: a condition's start frame in ``movies.timelapse_labels`` when it is set, each split's first frame otherwise (`_segments`). The axis names which, in the timeline's own word: a condition need not be a medium.
+
+### `runners.growth_depth_analysis.MAP_TIME_SINCE_SPLIT`
+
+```python
+MAP_TIME_SINCE_SPLIT = 'each split began'
+```
 
 ### `runners.growth_depth_analysis.GAP_NOT_TRACKED`
 
@@ -1613,6 +1649,30 @@ GAP_IN_NO_SPLIT = 'in no split'
 ```
 
 ... and for a stretch a whole-movie tracking holds outside every declared split: tracked, but growth is fitted per split, so it has no value.
+
+### `runners.growth_depth_analysis.GAP_NO_CELLS`
+
+```python
+GAP_NO_CELLS = 'no cells'
+```
+
+... and for a stretch inside a position's table that holds no cell: the chamber emptied and refilled, tracked throughout.
+
+### `runners.growth_depth_analysis.GAP_READ_FAILED`
+
+```python
+GAP_READ_FAILED = 'read failed'
+```
+
+... and for a split of a position whose table could not be read (the run fails by name).
+
+### `runners.growth_depth_analysis.GAP_GATED_OUT`
+
+```python
+GAP_GATED_OUT = 'gated out'
+```
+
+... and, in a group panel, for a stretch only a position the replicate gate left out of the group's median holds: tracked, not in the median.
 
 ### `runners.growth_depth_analysis.COLOUR_PERCENTILES`
 
@@ -1659,21 +1719,13 @@ EDGE_MEASURE = 'growth_edge'
 
 The growth edge's measure name in the steady-state table; a reporter's is ``<reporter value>_peak``.
 
-### `runners.growth_depth_analysis.EDGES_BACKGROUND_NOTE`
-
-```python
-EDGES_BACKGROUND_NOTE = ...
-```
-
-The edge figures' background note: unlike the maps, one figure draws every background's peak, one line style each (`_PEAK_STYLES`).
-
 ### `runners.growth_depth_analysis.EDGES_NOTE`
 
 ```python
 EDGES_NOTE = ...
 ```
 
-What the edge figures draw, written on each so it reads without the wiki.
+What the edge figures draw, in a few words on each; the mouth band's rule is the wiki's. A reporter peak's line style per background (`_PEAK_STYLES`) is keyed in the figure's legend.
 
 ### `runners.growth_depth_analysis.run`
 
@@ -2068,6 +2120,28 @@ depend on which channel fitted first.
 - `df`: A growth table, one row per position and channel (with one acquisition, each row counts as one position in the SEM), not yet normalised, with `channel`, the dose column `chloramphenicol_concentration`, `metric`, and `date` / `microscope` when known (`date` defaults to ``"unknown"``); it is normalised to each acquisition's dose-0 mean and reduced to mean ± SEM per dose here.
 - `metric`: The growth-rate column to fit.
 - `mic_threshold`: The inhibition cutoff for the model MIC, as a fraction of the drug-free baseline (default 0.01, i.e. growth at 1% of it).
+
+### `runners.growth_model.PARAMETER_BOXES_IN_PANEL_MAX`
+
+```python
+PARAMETER_BOXES_IN_PANEL_MAX = 2
+```
+
+The most fitted groups whose parameter boxes are drawn inside the fit figure's panel, under its top right. More (the dose crossed with another factor, a box per curve) and the boxes go in a grid under the panels, where they cannot cover a curve or a point.
+
+### `runners.growth_model.NOT_FITTED_REPORTED`
+
+```python
+NOT_FITTED_REPORTED = 'Not fitted, reported rate (left):'
+```
+
+The heads of the fit figure's two refusal lists when it has the second fit's panel. The figure's one legend hangs beside that panel, so a bare "Not fitted:" there read as the second fit's while that panel listed its own: each names its fit. A figure with one fit keeps the bare head.
+
+### `runners.growth_model.NOT_FITTED_SECOND`
+
+```python
+NOT_FITTED_SECOND = 'Not fitted, biomass-weighted rate:'
+```
 
 ### `runners.growth_model.decorate_output_name`
 
@@ -2582,10 +2656,18 @@ LIGHT_GRAY = (0.75, 0.75, 0.75)
 ### `runners.growth_movies.NONINTERFACE_TINT_MIX`
 
 ```python
-NONINTERFACE_TINT_MIX = 0.35
+NONINTERFACE_TINT_MIX = 0.5
 ```
 
-Share of the channel's own colour in a NON-INTERFACE cell's tint (the rest is LIGHT_GRAY). One grey for both channels made identity invisible exactly where a viewer judges segmentation by channel: on one experiment the grey cells in a corner of a chamber were read as "uncoloured GFP cells" and were mCherry cells beyond 15 um of any partner. Faint on purpose - the growth ramp on interface cells must stay the only saturated colour in the frame.
+Share of the channel's own colour in a NON-INTERFACE cell's tint (the rest is LIGHT_GRAY). One grey for both channels made identity invisible exactly where a viewer judges segmentation by channel: on one experiment the grey cells in a corner of a chamber were read as "uncoloured GFP cells" and were mCherry cells beyond 15 um of any partner. Greyed on purpose - the growth ramp on interface cells must stay the only saturated colour in the frame.
+
+### `runners.growth_movies.NONINTERFACE_LIGHTNESS`
+
+```python
+NONINTERFACE_LIGHTNESS = 20.0
+```
+
+The CIE lightness L* (0 black, 100 white) every NON-INTERFACE cell is drawn at, whatever its strain's colour and the brightness scale. The tint used to keep LIGHT_GRAY's lightness, so under an absolute window, where slow interface cells draw dark, the cells the caption calls faint were the lightest in the frame of the movie. 20 sits above `GHOST_UNMEASURED` (about 10) and below the middle of a bright strain colour's growth ramp.
 
 ### `runners.growth_movies.GHOST_UNMEASURED`
 
@@ -2692,7 +2774,10 @@ The faint strain tint of a cell OUTSIDE the interaction radius.
 
 LIGHT_GRAY carrying ``NONINTERFACE_TINT_MIX`` of the slot's base colour, so
 a non-interface cell still says which strain it is without competing with
-the growth ramp drawn on the interface cells.
+the growth ramp drawn on the interface cells, then scaled in linear light
+to the lightness ``NONINTERFACE_LIGHTNESS`` (the hue kept). Every far cell is
+drawn equally dark whatever the strain's colour and the brightness window,
+below the middle of a bright strain colour's growth ramp.
 
 **Args:**
 
@@ -3127,6 +3212,10 @@ def finish(name: str) -> None
 ```
 
 ``name`` was rendered from what `item_is_complete` was asked about, and is on disk.
+
+Its entry also names the code that drew it (`code_stamp`), outside the
+comparison: a movie kept later keeps the entry it was drawn under, and
+`friendchip status` names one another version drew.
 
 #### `runners.growth_movies.MovieRecords.drop`
 
@@ -4105,6 +4194,14 @@ loses it at `SENSITIVITY_MIN_CELLS` has blank ``*_min_cells_40`` columns.
 - `sensitivity_frame`: The same rows at the stricter `SENSITIVITY_MIN_CELLS` gate.
 - `gates`: `(stage threshold, sensitivity threshold)` in cells per frame, written on every row.
 
+### `runners.growth_significance.VIOLIN_RATE_BIN`
+
+```python
+VIOLIN_RATE_BIN = 0.01
+```
+
+Bin of the rates, in h⁻¹: `growth_analysis` writes them to two decimals.
+
 ### `runners.growth_significance.preview_resume`
 
 ```python
@@ -4891,7 +4988,7 @@ The marker a split's record carries: it fingerprints the files the split read, t
 ### `runners.interaction_model.ELL_S_BAR_NOTE`
 
 ```python
-ELL_S_BAR_NOTE = ...
+ELL_S_BAR_NOTE = 'Error bars: fit precision only, not chamber-to-chamber spread.'
 ```
 
 The foot note of every figure that draws ``screening_length_se`` as an error bar. The SE is the fit's precision with the cell-frames taken as independent; leaving one chamber out moved ℓ_s about 10 times further (median 9.6), so the bar is not the error between chambers. Says what the bar covers and calculates nothing new.
@@ -4918,6 +5015,10 @@ A split whose record matches what it would be fitted from now is skipped and its
 files stay untouched; `details["splits_reused"]` names it, and every
 other entry of `details` covers it as if it had run. ``--force`` and test mode skip
 nothing, and a split with nothing to fit leaves no record, so it is read every time.
+
+A position whose lineage table could not be read is named per split in
+`details["failed_positions_by_split"]` and the message, its split keeps no
+record, and the run returns rc=1, never the not-applicable skip.
 
 **Args:**
 
@@ -5105,7 +5206,7 @@ def run(
 ) -> StageResult
 ```
 
-Build cell lineages from STRACK tracking tables and write MIDAP-compatible output.
+Build cell lineages from STRACK tracking tables and write MIDAP-style output.
 
 Reads:
   Tracking/PosNN/&lt;Channel>/[&lt;split>/]tracking_output/tracking_table_timeN.csv
@@ -5225,6 +5326,10 @@ Chronological against retrospective selection. While `splits.split_ranges`
 declares splits, a lineage folder of a split it does not declare (a renamed
 split) and the unsplit root (from before splits were added) are named in the
 message and `details["stale_split_folders"]`, not analysed.
+
+A position whose lineage table could not be read is named per split in
+`details["failed_positions_by_split"]` and the message, its split keeps no
+record, and the run returns rc=1.
 
 **Args:**
 
@@ -5612,7 +5717,7 @@ is not.
 **Args:**
 
 - `config`: The experiment config (the loaded `friendchip_config.json`); `paths.source_directory`, the TIFF root, `channels.selected` (the channels drawn), the `movies` section (source, per-channel enable and paint, preset) and the crop/stab rectangles are read.
-- `pos_name`: The position to preview (`PosNN`).
+- `pos_name`: The position to preview (`PosNN`); a chamber previews its whole image under a source that applies no crop, as its movie does.
 - `frame_number`: The absolute frame number to draw; one not held by every enabled channel is replaced by the nearest that is (with a note). `None` takes the middle of the frames all enabled channels share.
 - `max_side`: The longest side of the preview in px; a larger frame is downscaled to it (default `PREVIEW_MAX_SIDE`, 768).
 
@@ -6276,7 +6381,9 @@ below the experiment (``Segmentation_masks/``, the Tiff root's or
 removed (`reached_through_link`): a scratch copy of an experiment
 may link a top folder, a denoised set, a position or a channel into the real
 one. The experiment folder itself, and the folders above a Tiff root
-configured outside it, are not asked: they are what the config names.
+configured outside it, are not asked: they are what the config names. With
+the Tiff root the experiment folder (``tiff_directory`` ``"."``) the check of
+its folders starts at each position folder.
 
 **Args:**
 
@@ -6429,7 +6536,47 @@ Growth per recorded division, λ / (ln2 · k_div), in balanced growth. k_div is 
 DIVISION_VALIDATION_CAVEAT = ...
 ```
 
-Travels with every output that shows a validated division rate. It cites the tuning sweep (median 0.91 for the drug-treated prototroph) and the border deletion without naming either, because every experiment's outputs carry it.
+The division-coupling figure's key to its coloured marks. Why they are a lower bound (a merged mother passes validation; the tuning sweep; the crop-border deletion) is on the wiki page's How to interpret, not on the figure.
+
+### `runners.single_cell_analysis.CIRCULARITY_BIN_WIDTH`
+
+```python
+CIRCULARITY_BIN_WIDTH = 0.005
+```
+
+Circularity is 4 pi area / perimeter^2 of a cell's mask outline: 1 is a disc and it falls toward 0 as a cell lengthens (about 0.69 for a capped rod three times as long as wide, 0.28 at ten). Both are lineage's columns, in pixels, so the ratio needs no pixel size. A worker bins each frame's values at this width, so the driver holds one histogram per (channel, position, frame), not a row per cell-frame; the table's quantiles are read off it, good to this width.
+
+### `runners.single_cell_analysis.CIRCULARITY_MAX`
+
+```python
+CIRCULARITY_MAX = 1.2
+```
+
+The binned range. A pixel outline measures a small cell's perimeter short, so a few values pass 1; those above the top are counted apart (``n_above_range``).
+
+### `runners.single_cell_analysis.CIRCULARITY_RIDGE_BANDWIDTH`
+
+```python
+CIRCULARITY_RIDGE_BANDWIDTH = 0.025
+```
+
+The ridges' smoothing: a Gaussian of this standard deviation, in circularity.
+
+### `runners.single_cell_analysis.CIRCULARITY_MIN_CELL_FRAMES`
+
+```python
+CIRCULARITY_MIN_CELL_FRAMES = 100
+```
+
+The fewest cell-frames a ridge is drawn from. Each ridge is scaled to its own area, so a few dozen cell-frames would draw as tall as a few hundred thousand; a chamber below it is named on its baseline instead.
+
+### `runners.single_cell_analysis.CIRCULARITY_TIME_WINDOWS`
+
+```python
+CIRCULARITY_TIME_WINDOWS = 3
+```
+
+The over-time figure cuts a split's frames into this many equal windows, because shape can drift through a split and a ridge pooled over it mixes early and late cells; on a co-culture experiment of 2026-12-16 one chamber's median moved by about a quarter of the range within one split.
 
 ### `runners.single_cell_analysis.FILAMENT_MERGE_CAVEAT`
 
@@ -6437,7 +6584,15 @@ Travels with every output that shows a validated division rate. It cites the tun
 FILAMENT_MERGE_CAVEAT = ...
 ```
 
-Measured on hand-scored masks: under the drug about 30% of one prototroph's long masks were two cells merged, while its auxotroph partner's were single cells. Travels with every output of the section, because it changes how a fraction is read; the text names no strain or drug, because every user's outputs carry it.
+Measured on masks an AI agent scored blind, by eye: under the drug 8 of 28 scorable long masks of one prototroph were two cells merged, against 2 of 45 of its auxotroph partner's. Travels with every summary row of the section, because it changes how a fraction is read; the text names no strain or drug, because every user's outputs carry it. The figures leave it to the wiki's How to interpret.
+
+### `runners.single_cell_analysis.GENERATION_TIME_METHOD`
+
+```python
+GENERATION_TIME_METHOD = 'kaplan_meier_validated_cycles_pooled_per_level'
+```
+
+How the generation time is estimated. Recorded in ``_job.json``: a table built by another rule (the median over recorded divisions) reads stale.
 
 ### `runners.single_cell_analysis.SIZE_COMPLETION_CAVEAT`
 
@@ -6488,6 +6643,10 @@ A split whose record matches what it would be computed from now is skipped and i
 files stay untouched; `details["splits_reused"]` names it, and every
 other entry of `details` covers it as if it had run. ``--force`` and test mode
 skip nothing.
+
+A position whose lineage table could not be read is named per split in
+`details["failed_positions_by_split"]` and the message, its split keeps no
+record, and the run returns rc=1.
 
 **Args:**
 

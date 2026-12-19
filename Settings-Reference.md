@@ -1516,7 +1516,7 @@ This control writes no config key.
 
 | Config key | Default |
 |---|---|
-| `notifications.backend` | `"telegram"` |
+| `notifications.backend` | `"none"` |
 
 ### Enable Telegram
 
@@ -1567,26 +1567,6 @@ This control writes no config key.
 | Config key | Default |
 |---|---|
 | `notifications.telegram_bot_token_env` | `"FRIENDCHIP_TELEGRAM_TOKEN"` |
-
-### API ID env var
-
-**Why it is here.** Telegram bots cannot upload large files; with your own API ID and hash, long movies arrive at full size instead of shrunk.
-
-**What it does.** Optional. With the API hash, `friendchip notify send` uploads movies over 48 MB full size over MTProto (up to 2 GB) instead of shrinking them. Get your own pair at `my.telegram.org` → API development tools. Name of the variable only; it is never written to the config. MTProto does not go through `HTTPS_PROXY`.
-
-| Config key | Default |
-|---|---|
-| `notifications.telegram_api_id_env` | `"FRIENDCHIP_TELEGRAM_API_ID"` |
-
-### API hash env var
-
-**Why it is here.** The second half of the API pair, and a secret tied to your account, so it is read from the environment and never stored.
-
-**What it does.** Name of the variable holding your api_hash, a secret tied to your Telegram account: **never** written to the config or logged. The login session is kept mode 600 in `~/.config/friendchip/telegram/`.
-
-| Config key | Default |
-|---|---|
-| `notifications.telegram_api_hash_env` | `"FRIENDCHIP_TELEGRAM_API_HASH"` |
 
 ### Enable Discord
 

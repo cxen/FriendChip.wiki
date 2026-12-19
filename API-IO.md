@@ -1,6 +1,6 @@
 # API: IO
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.io.discovery`](#friendchipiodiscovery)
 - [`friendchip.io.frame_times`](#friendchipioframe_times)
@@ -146,7 +146,9 @@ export names a frame by its index inside its own file, so two files writing
 the same ``PosNN`` would give one frame number two times. Such a position
 is listed under ``ambiguous`` and left out, and so is a position whose
 timestamps are not strictly increasing (a reader or acquisition fault that
-no fit should divide by).
+no fit should divide by). A file the reader calls ``undated`` (valid times,
+no valid absolute date) keeps its positions' minutes without a ``start``,
+and is listed under ``undated`` with the reader's reason.
 
 **Args:**
 

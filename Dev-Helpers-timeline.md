@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.timeline`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -184,8 +184,9 @@ record growth_analysis labels its windows by.
 
 The search is `data_quality`'s, `shared_disturbances` over the same tables, so
 the two name the same frames. ``evaluated`` is false, with a ``reason``, when
-nothing could be looked for: no readable table, or too few consecutive frames in
-every position. With one or two positions the search runs, and a frame counts
+nothing could be looked for: no readable table, a table that could not be read
+(the search would ask other positions), or too few consecutive frames
+in every position. With one or two positions the search runs, and a frame counts
 when every one of them jumps: with one, that is a single chamber's own jump.
 
 **Args:**
@@ -250,7 +251,9 @@ Returns ``{"medium_switch": block, "steady_state": block,
 "shared_disturbance_windows": block, "signals": table, "hours": {frame: h},
 "step_h": hours between frames}``: the three verdict blocks (advisory;
 ``evaluated`` false with a ``reason`` when there was nothing to read) and what
-the switch figure draws.
+the switch figure draws. The switch and steady-state blocks name each lineage
+table that could not be read in ``tables_not_read`` (position, channel, split
+or None for the whole movie's table, reason); they are judged over the rest.
 
 **Args:**
 

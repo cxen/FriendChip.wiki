@@ -1,6 +1,6 @@
 # API: CLI
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.cli.completion`](#friendchipclicompletion)
 - [`friendchip.cli.describe`](#friendchipclidescribe)
@@ -241,7 +241,7 @@ What `friendchip status` says, exiting 1, when no stage has any report.
 ### `cli.main.STATUS_JSON_SCHEMA`
 
 ```python
-STATUS_JSON_SCHEMA = 'friendchip.status/1'
+STATUS_JSON_SCHEMA = 'friendchip.status/2'
 ```
 
 Bumped when a field of `friendchip status --json` is renamed, removed or changes meaning; adding a field does not bump it.
@@ -284,7 +284,7 @@ cached for this user; it reads that cache and asks nothing.
 
 **Args:**
 
-- `args`: The parsed ``status`` arguments: ``config`` (the experiment's ``friendchip_config.json``, whose location is checked against its ``source_directory``), ``all`` (also list stages with no report) and ``json`` (print the ``friendchip.status/1`` document instead of the table, with the same exit code).
+- `args`: The parsed ``status`` arguments: ``config`` (the experiment's ``friendchip_config.json``, whose location is checked against its ``source_directory``), ``all`` (also list stages with no report) and ``json`` (print the ``friendchip.status/2`` document instead of the table, with the same exit code).
 
 ### `cli.main.completion_command`
 

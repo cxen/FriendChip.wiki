@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.density`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -35,6 +35,14 @@ cells, no dense field). Callers divide; :func:`density_fractions` is the float64
 
 ``DENSITY_DEFINITION`` names this contract. Anything that caches a density
 fingerprints it, so a change here invalidates every stored value.
+
+### `_helpers.ChamberFrame`
+
+```python
+ChamberFrame = tuple[tuple[int, int, int, int], tuple[int, int]]
+```
+
+``(chamber bounds, frame shape)``: what `chamber_frames` gives a position.
 
 ### `_helpers.DENSITY_DEFINITION`
 
@@ -134,6 +142,14 @@ Exact per-cell counts at each radius, aligned with the cells passed in.
 every count and ``area`` is 0 and :func:`density_fractions` returns NaN — a density
 that could not be MEASURED, never a real 0.0.
 
+### `_helpers.OUTSIDE_CHAMBER_RULE`
+
+```python
+OUTSIDE_CHAMBER_RULE = 'rint-centroid-outside-chamber-window/v1'
+```
+
+The rule a lineage row is left out of every analysis by: its rounded centroid (`centroid_pixels`) lies past a measured wall, outside the pixels `chamber_bounds` keeps. The density disks clip to the same pixels.
+
 ### `_helpers.PROXIMITY_CSV_NAME`
 
 *Defined in `friendchip.runners._helpers.lineage_outputs`.*
@@ -156,6 +172,25 @@ def centroid_pixels(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarra
 
 - `x`: Centroid column coordinates in pixels (array-like).
 - `y`: Centroid row coordinates in pixels (array-like, same length as ``x``).
+
+### `_helpers.chamber_bounds`
+
+```python
+def chamber_bounds(
+    window: Sequence[int],
+    shape: tuple[int, int],
+) -> tuple[int, int, int, int]
+```
+
+The chamber's pixels in a frame, ``(row0, row1, col0, col1)`` half-open.
+
+The ONE reading of a chamber window: the density disks clip to it and
+`outside_chamber` judges a centroid by it.
+
+**Args:**
+
+- `window`: Pixels past the chamber's walls, ``(top, bottom, left, right)`` (`back_wall.chamber_window`); all 0 is the whole frame.
+- `shape`: The frame's ``(height, width)`` in pixels.
 
 ### `_helpers.density_fractions`
 
@@ -293,6 +328,28 @@ follow the PARTNER frame's shape.
 - `y`: The focal cells' centroid rows, in pixels. A centroid that rounds outside the frame is ``inside=False`` with zero counts.
 - `radii`: The disk radii in pixels (`distance_radius_px`), one result per radius, keyed by ``float(radius)``.
 
+### `_helpers.outside_chamber`
+
+```python
+def outside_chamber(
+    x: np.ndarray,
+    y: np.ndarray,
+    bounds: tuple[int, int, int, int],
+) -> np.ndarray
+```
+
+Whether each centroid lies outside the chamber (`OUTSIDE_CHAMBER_RULE`).
+
+A crop drawn with a margin past a wall holds background there, and what
+segmentation finds in it (wall texture, debris) is no cell of the chamber.
+A cell straddling the wall line keeps its row while its centre is inside.
+
+**Args:**
+
+- `x`: Centroid columns in pixels.
+- `y`: Centroid rows in pixels, same length as ``x``.
+- `bounds`: The chamber's pixels (`chamber_bounds`).
+
 ### `_helpers.own_fraction_column`
 
 ```python
@@ -308,3 +365,24 @@ def partner_fraction_column(radius_um: float) -> str
 ```
 
 *No docstring.*
+
+### `_helpers.rows_outside_chamber`
+
+```python
+def rows_outside_chamber(
+    table: Any,
+    chamber_frame: ChamberFrame | None,
+) -> tuple[np.ndarray, str | None]
+```
+
+``(left out, reason not applied)``: which rows of a lineage table lie past a
+measured wall (`outside_chamber`), the one row rule every reader shares.
+
+No row is left out with no ``chamber_frame`` or no ``x``/``y`` columns. With a
+centroid outside the frame itself none is either, and the reason says why:
+the crop changed since the cells were measured.
+
+**Args:**
+
+- `table`: A lineage per-cell table (a pandas DataFrame).
+- `chamber_frame`: The position's `chamber_frames` entry, or None.

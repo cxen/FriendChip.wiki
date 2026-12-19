@@ -1,6 +1,6 @@
 # API reference
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 **API** lists the public names of every area: functions, classes with their public methods and fields, and UPPER_CASE constants. A module with `__all__` shows exactly what it exports. Modules whose file name starts with `_` are internal and left out.
 
@@ -45,4 +45,5 @@ Signatures come from the code, so they are always current at publish time. The p
 - [[_helpers.stats|Dev-Helpers-stats]]
 - [[_helpers.timeline|Dev-Helpers-timeline]]
 - [[_helpers.video|Dev-Helpers-video]]
+- [[_helpers.violins|Dev-Helpers-violins]]
 - [[_helpers.worklog|Dev-Helpers-worklog]]

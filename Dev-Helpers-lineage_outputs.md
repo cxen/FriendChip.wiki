@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.lineage_outputs`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -47,13 +47,21 @@ MASK_STACK_H5_NAME = 'segmentations_strack.h5'
 
 The mask stack the lineage table's ``labelID`` indexes (lineage writes it beside `TRACK_STACK_H5_NAME`).
 
+### `_helpers.POOLED_LINEAGE_KEY`
+
+```python
+POOLED_LINEAGE_KEY = 'lineage_tables'
+```
+
+``growth_scopes.json``'s key naming lineage's own tables the run's ``growth_data.csv`` tables were pooled from, each with its fingerprint, so that a reader of a pooled table refuses it once one is rebuilt.
+
 ### `_helpers.PROXIMITY_FINGERPRINTED`
 
 ```python
 PROXIMITY_FINGERPRINTED = 'proximity_fingerprinted'
 ```
 
-Set in an interface scope's split record once its inputs also fingerprint each channel's proximity table, which the interface cell-frame selection reads (`split_input_files` with ``proximity``). A record without it fingerprints the lineage tables alone and is read against them, so a processed experiment does not turn stale on the upgrade. The whole chamber reads no proximity table and never carries it. Both runners that record an interface scope read this one spelling: growth_time_analysis and growth_depth_analysis.
+Set in an interface scope's split record once its inputs also fingerprint each channel's proximity table, which the interface cell-frame selection reads (`split_input_files` with ``proximity``). A record without it fingerprints the lineage tables alone and is read against them, so a processed experiment does not turn stale on the upgrade. The whole chamber reads no proximity table and never carries it. Both runners that record an interface scope write this one spelling, growth_time_analysis and growth_depth_analysis; only growth_depth_analysis reads it, to decide which inputs an older record is held to. growth_time_analysis resumes on its own split decision and no longer reads it.
 
 ### `_helpers.RETRACK_ADVICE`
 
@@ -245,6 +253,24 @@ TRACK_STACK_H5_NAME = 'tracking_strack.h5'
 
 The label stack whose ``labels`` are relabelled to track ids, carrying the absolute-frame mapping as its ``frames`` dataset.
 
+### `_helpers.blank_absent_links`
+
+```python
+def blank_absent_links(table: Any) -> Any
+```
+
+A lineage table whose links name only tracks it still has rows of, in place.
+
+The ONE rule for a table some rows were taken out of (a split's cut, rows
+outside the chamber): a track whose mother has no row
+is a founder (``trackID_mother`` blanked); a division none of whose
+daughters has a row is no division (``split`` 0, both daughter ids blanked).
+Returns ``table``.
+
+**Args:**
+
+- `table`: A lineage table as a pandas DataFrame with ``trackID``, ``trackID_mother``, ``trackID_d1``, ``trackID_d2`` and ``split``.
+
 ### `_helpers.channel_lineages`
 
 ```python
@@ -325,6 +351,40 @@ unchanged, so the helper can take either.
 **Args:**
 
 - `where`: A channel's (and split's) ``lineage/`` directory, or a handle.
+
+### `_helpers.pooled_lineage_record`
+
+```python
+def pooled_lineage_record(source_dir: Path, tables: Iterable[Path]) -> dict[str, str]
+```
+
+``{path under source_dir: fingerprint}`` of the lineage tables a run pooled,
+for ``growth_scopes.json``'s `POOLED_LINEAGE_KEY`.
+
+**Args:**
+
+- `source_dir`: The experiment's source directory, the paths' root.
+- `tables`: Lineage's own tables the run read (`SplitLineage.movie_csv`); a missing one is left out.
+
+### `_helpers.pooled_table_refusal`
+
+```python
+def pooled_table_refusal(analysis_dir: Path, source_dir: Path) -> str | None
+```
+
+Why a scope's ``growth_data.csv`` may not be read: a lineage table it was
+pooled from was rebuilt since (a re-track, growth_analysis not run again), so
+its rows are another tracking's; ``None`` otherwise.
+
+Read from the run's ``growth_scopes.json`` (`POOLED_LINEAGE_KEY`). A record
+without that key (a tree analysed before it existed), an unreadable one, and
+a table no longer on disk (a study member or a copy without its
+``Tracking/`` tree) say nothing: the table is read as before.
+
+**Args:**
+
+- `analysis_dir`: The experiment's ``Growth_rates_analysis/`` directory, where the run's record is.
+- `source_dir`: The experiment's source directory, the record's paths' root.
 
 ### `_helpers.position_lineages`
 

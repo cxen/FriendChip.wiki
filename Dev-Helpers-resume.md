@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.resume`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -417,6 +417,7 @@ def write_job_manifest(
     params: Mapping[str, Any] | None = None,
     extra: Mapping[str, Any] | None = None,
     name: str = JOB_MANIFEST_NAME,
+    stamp_code: bool = False,
 ) -> Path
 ```
 
@@ -436,3 +437,4 @@ that did not finish.
 - `params`: The settings the job's output depends on (`fingerprint_params`); ``None`` or empty records no parameter fingerprint.
 - `extra`: More keys merged into the record last (they can overwrite the standard ones).
 - `name`: The record's file name; default ``_job.json``, another name for a second writer in the same directory.
+- `stamp_code`: Also record the code that wrote the outputs (version, commit, dirty; `friendchip.stages.reports.code_stamp`), for a stage that keeps a split whose record matches: `friendchip status` names the splits another version wrote. Provenance only, outside every comparison.

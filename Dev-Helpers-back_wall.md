@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.back_wall`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -206,6 +206,27 @@ no wall is measured.
 
 - `config`: The experiment's config.
 
+### `_helpers.chamber_frames`
+
+```python
+def chamber_frames(
+    config: Mapping[str, Any],
+    positions: Iterable[int],
+) -> dict[int, ChamberFrame]
+```
+
+``{position: (chamber bounds, frame shape)}`` where the crop runs past a wall.
+
+The window is the walls' record (`chamber_window`; never measured here), the
+frame the crop's size, which is the frame every mask and centroid of the
+position is in. A position with no measured margin, or no crop, is left out:
+every reader keeps all its rows (`rows_outside_chamber`).
+
+**Args:**
+
+- `config`: The experiment's config.
+- `positions`: Position numbers (a chamber's too, `position_name`).
+
 ### `_helpers.chamber_window`
 
 ```python
@@ -310,3 +331,18 @@ left unmeasured.
 - `crop_height_px`: The crop's height in rows.
 - `before`: Rows read above the crop.
 - `after`: Rows read below the crop.
+
+### `_helpers.walls_recorded`
+
+```python
+def walls_recorded(config: Mapping[str, Any], pos_name: str) -> bool
+```
+
+Whether *pos_name* has a current walls' record, which `chamber_window`
+reads: without one its window is the whole crop because nobody measured,
+not because the crop holds no margin.
+
+**Args:**
+
+- `config`: The experiment's config.
+- `pos_name`: The analysed position (a chamber's ``PosNN-kk`` too).

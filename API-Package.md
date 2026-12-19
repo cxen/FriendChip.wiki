@@ -1,6 +1,6 @@
 # API: Top-level modules
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.batch`](#friendchipbatch)
 - [`friendchip.inspect`](#friendchipinspect)
@@ -347,7 +347,10 @@ Per-position acquisition times recorded in a `.lif` / `.nd2` file.
 
 Returns ``{"positions": [{"index", "scene", "n_frames", "times": [ISO, …]}],
 "error": str | None}``. Never raises; a file the readers cannot time comes
-back with empty ``times`` and the reason in ``error``.
+back with empty ``times`` and the reason in ``error``. A file whose times
+are valid but whose absolute date is not (an ND2 with a bogus Julian day)
+adds ``"undated": <reason>``: its ``times`` count from the acquisition's
+start, laid on a placeholder day.
 
 **Args:**
 
@@ -1779,9 +1782,12 @@ def latest_release() -> ReleaseInfo | None
 The latest published release, from the cache, or asked of GitHub when
 the cache is older than :data:`CACHE_TTL_S`.
 
-A failed request keeps the release the cache already held and records the
-attempt, so it is not repeated within the day. ``None`` while the check is
-off (:func:`disabled_reason`) or when no release is known. Never raises.
+A kept answer older than this install and given to another one is asked
+again within the day (`_outdated`). A failed request keeps the release the
+cache already held, unless that one is outdated, which is dropped, and
+records the attempt, so it is not repeated within the day. ``None`` while
+the check is off (:func:`disabled_reason`) or when no release is known.
+Never raises.
 
 ### `update_check.latest_release_waiting`
 

@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.io`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -233,8 +233,9 @@ never by walking the tracking tree (a study member may have none): while
 (`sanitize_split_label`) no declared split and no
 ``growth_time_analysis.selected_splits`` entry has is an earlier run's (a
 renamed or removed split), and so are the flat files of the unsplit run
-from before splits were added (named `STALE_ROOT_FOLDER_LABEL`), unless the
-selection names the root. With nothing declared, every folder is read, as
+from before splits were added (named `STALE_ROOT_FOLDER_LABEL`), even when
+the selection names the root, which every stage refuses once splits are
+declared. With nothing declared, every folder is read, as
 the runner then takes every tracking folder as a split. Two
 declared names sharing a folder are not refused here: the folder is read.
 The rule is `kept_split_tokens`, which the warehouse reads too.

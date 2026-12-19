@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.scope`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -207,6 +207,7 @@ Fields:
 ```python
 table: dict[str, dict[str, str]]
 figure_colours: dict[str, str]  # Lower-cased channel -> colour that outranks the table and the presets: Phase drawn as the cells, and a reporter in its movie colour (`figure_colour_overrides`). Empty on every co-culture.
+groups: dict[str, dict[str, str]]  # On a plate mixing orientations, each (channel, cell type) group's ``{"label", "color"}`` (`factors.cell_group_looks`), keyed as the group is spelled (``GFP-Prototroph``), and the bare mixed channel's; `channel_style` and `channel_color_map` answer for them. Empty on every other.
 ```
 
 The colour/label vocabulary of one experiment, built from its sheet.
@@ -2526,9 +2527,13 @@ read.
 The tokens (`sanitize_split_label`) are the declared splits, an entry
 without a valid range left out as every runner leaves it
 (`_resolve_split_ranges`), plus the splits ``<section>.selected_splits``
-names; the root is taken only when that selection names it
-(`ROOT_SPLIT_LABEL` / `ROOT_SPLIT_TOKEN`). Judged by name against the
-config, never by walking the tracking tree: a study member may have none.
+names. ``root_kept`` is always false: once a split is declared the unsplit
+run's flat files are an earlier run's, even when the selection names the
+root (`ROOT_SPLIT_LABEL` / `ROOT_SPLIT_TOKEN`), since every stage refuses
+the root in a selection then; the readers name them as left
+out, as they name an undeclared split's folder. Judged by name
+against the config, never by walking the tracking tree: a study member may
+have none.
 The one rule for the aggregate's CSV (its rows, `undeclared_split_rows`)
 and time course (`growth_time_files`) and the warehouse.
 
@@ -2912,6 +2917,7 @@ def read_lineage_csv(
     *,
     wanted: Iterable[str],
     required: Iterable[str] = (),
+    raise_unreadable: bool = False,
 ) -> Any | None
 ```
 
@@ -2922,11 +2928,18 @@ body, empty body — each runner maps it to its own empty value. Columns come
 back in FILE order (pandas ignores ``usecols`` order), so callers must not
 rely on the order of ``wanted``.
 
+With *raise_unreadable*, a table that cannot be read (the header or body
+read raised: not text, not a table, not openable, or zero bytes, since a
+lineage table always has a header) raises that error instead, so the caller
+can count it as a failed read rather than as a table with nothing to give. A ``required`` column absent and an empty body still give
+``None``.
+
 **Args:**
 
 - `csv`: The lineage per-cell table to read.
 - `wanted`: The columns to read, where present; absent ones are skipped silently.
 - `required`: Columns the header must hold, else `None` is returned without reading the body.
+- `raise_unreadable`: Raise the `OSError` of a read that failed, or a `ValueError` naming the file for a decode or parse error, after logging it, instead of returning `None`.
 
 ### `_helpers.read_registry`
 

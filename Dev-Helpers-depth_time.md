@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.depth_time`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -35,18 +35,18 @@ value the maps bin like any other. Its along-track derivative is
 ### `_helpers.ACTIVITY_NOTE`
 
 ```python
-ACTIVITY_NOTE = ...
+ACTIVITY_NOTE = 'activity = dc/dt + growth rate × c along each track'
 ```
 
-What a promoter-activity map shows, written on each.
+What a promoter-activity map shows, written on each; c is the reading minus the background its colour bar names.
 
 ### `_helpers.BLEED_THROUGH_NOTE`
 
 ```python
-BLEED_THROUGH_NOTE = ...
+BLEED_THROUGH_NOTE = 'no bleed-through correction'
 ```
 
-The note every reporter map carries: a reading in a cell also holds the other fluorophore's leak, and no background is established as right. Each map shows ONE background; its twins with the others are separate figures.
+The note every reporter figure carries: a reading in a cell also holds the other fluorophore's leak. Each map shows ONE background, named on its colour bar; that none is established as right is the wiki's (How to interpret), so the note stays a few words.
 
 ### `_helpers.EDGE_CENSORED`
 
@@ -115,10 +115,10 @@ The growth value's name in the depth x time table and figures.
 ### `_helpers.MATURATION_NOTE`
 
 ```python
-MATURATION_NOTE = ...
+MATURATION_NOTE = 'no maturation delay modelled'
 ```
 
-The reporter-onset caveat every promoter-activity map carries: the two fluorescent proteins mature at different speeds, and how much depends on the green variant, which a construct may not record (values read from Balleza et al. 2018, Table 1).
+The reporter-onset caveat every promoter-activity map carries, in a few words: the two fluorescent proteins mature at different speeds, and how much depends on the green variant; the published times are on the wiki's How to interpret.
 
 ### `_helpers.MIN_CELLS_PER_BIN`
 
@@ -207,10 +207,10 @@ STEADY_NO_VALUE = 'no_value'
 ### `_helpers.STORED_SIGNAL_NOTE`
 
 ```python
-STORED_SIGNAL_NOTE = ...
+STORED_SIGNAL_NOTE = 'brightness is protein held, not current expression'
 ```
 
-Where cells stop growing they stop diluting their fluorescent protein, so a reporter map there shows protein made earlier, not what is made now.
+Where cells stop growing they stop diluting their fluorescent protein, so a reporter map there shows protein made earlier, not what is made now. Written on each reporter map in a few words; the why is the wiki's.
 
 ### `_helpers.along_track_rate`
 

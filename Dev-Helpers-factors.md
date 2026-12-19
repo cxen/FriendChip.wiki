@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.factors`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -908,6 +908,31 @@ It takes no ``cm_concentrations.csv`` path: the argument that once carried
 
 - `source_dir`: The experiment's source directory holding the sample sheet.
 - `config`: The experiment config, or ``None``; ``analysis.factors.group_by`` picks the factor.
+
+### `_helpers.cell_group_looks`
+
+```python
+def cell_group_looks(record: Mapping[str, Any] | None) -> dict[str, dict[str, str]]
+```
+
+``{group: {"label", "color"}}`` of an experiment whose plate mixes
+orientations; empty on every other, whose figures keep the channel's own look.
+
+Such a plate's figures draw one series per (channel, cell type)
+(`experiment_cell_groups`), so one figure holds a prototroph on GFP beside one
+on mCherry. Each is named ``<cell type> (<channel>)`` and takes its cell type's
+colour from the identity record, as everywhere; the second channel carrying the
+same cell type takes a darker shade of it, or two boxes would look the same. A
+channel bound to one cell type throughout is named the same way. The bare name of
+a mixed channel is a position the sheet does not bind: it says so, since the
+experiment's own style names the cell type most positions hold.
+The experiment's style carries the groups (`resolve_expt_config`), so every
+figure that looks a group up through `channel_style` or `channel_color_map`
+draws it so.
+
+**Args:**
+
+- `record`: The experiment's identity record (`member_cell_identity`, `cell_identity_record`), or ``None``.
 
 ### `_helpers.cell_identity`
 
@@ -1958,7 +1983,7 @@ left_out_items(verdict, gate))``. ``source``: a
 :class:`SparseChannelVerdict`, a :class:`SparseChannelPairs` or any iterable
 of them (one split each). One entry per chamber, not per channel: a position
 whose both channels left for one reason is one entry, and a position with a
-sparse strain whose partner left with it says so. ``split`` keeps only that
+sparse channel whose partner left with it says so. ``split`` keeps only that
 split's chambers, for a verdict read over a table of several splits (the
 coupled gate judges per split). Declared positions are
 not here (``active_exclusions`` names them from the gate). Sorted;
@@ -2218,6 +2243,23 @@ answer from its sheet now (``"sheet"``), else ``(None, "")``.
 - `exp_dir`: The member experiment's source directory; its sample sheet is read only when no record is on disk.
 - `config`: The member's experiment config, or ``None``, for that sheet read.
 - `analysis_dir`: The member's ``Growth_rates_analysis/`` directory, where its ``cell_identity.json`` is looked for first.
+
+### `_helpers.merged_style`
+
+```python
+def merged_style(styles: Iterable[Any]) -> Any | None
+```
+
+One style for a picture showing several positions, or ``None``.
+
+What an image cut into chambers is drawn in when it is drawn whole: every
+chamber's channel -> colour and label together. ``None`` when two of them
+give one channel different looks (one colour cannot be true of both), or when
+any has no style.
+
+**Args:**
+
+- `styles`: The positions' styles (`position_styles` values), ``None`` for a position the sheet does not bind.
 
 ### `_helpers.min_cells_per_frame`
 

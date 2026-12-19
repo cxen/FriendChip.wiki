@@ -2,6 +2,8 @@
 
 **[[Home]]**
 
+**[[Quick Start]]**
+
 **Guides**
 - [[Guide Process a New Experiment]]
 - [[Guide Start from TIFF Files]]
@@ -95,6 +97,7 @@
 - [[_helpers.stats|Dev-Helpers-stats]]
 - [[_helpers.timeline|Dev-Helpers-timeline]]
 - [[_helpers.video|Dev-Helpers-video]]
+- [[_helpers.violins|Dev-Helpers-violins]]
 - [[_helpers.worklog|Dev-Helpers-worklog]]
 
 **Settings**

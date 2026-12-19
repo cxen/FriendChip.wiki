@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.video`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -262,58 +262,3 @@ and fall back to CPU (degrade, never hard-fail). ``cpu`` → force software.
 **Args:**
 
 - `mode`: ``movies.gpu_encode``: ``"auto"``, ``"gpu"`` or ``"cpu"`` (case-insensitive); blank is ``"auto"``, and any other value acts as ``"auto"``. Read it with `_gpu_encode_setting`, which reports an unrecognised value before it reaches here.
-
-### `_helpers.shrink_mp4`
-
-```python
-def shrink_mp4(src: Path, dst: Path, *, max_bytes: int) -> bool
-```
-
-Re-encode *src* into *dst* so it fits *max_bytes*; True when it does.
-
-For a movie over the Bot API's upload limit: the shrunk copy is what goes to
-the phone, the full file stays on disk. libx264 at a bitrate computed from the
-duration (no audio track to budget), width capped at 1280, always on the CPU
-with ``SHRINK_THREADS`` threads: never NVENC, whose few sessions belong to the
-pipeline's renders. A copy that still does not fit is deleted and False
-returned, as is a box without ffmpeg; the caller then sends the path instead.
-
-**Args:**
-
-- `src`: The movie to shrink; never modified.
-- `dst`: Where the shrunk copy goes (written atomically).
-- `max_bytes`: The size the copy must not exceed.
-
-### `_helpers.still_frame`
-
-```python
-def still_frame(movie: Path, out_jpg: Path, *, max_side: int = 1280) -> bool
-```
-
-Write the middle frame of *movie* as a JPEG; True when one was written.
-
-The album placeholder the notification sender posts before the movie itself
-is uploaded. The middle frame, because a movie's first frame is often the
-emptiest one. Shrunk to *max_side* so it stays far under Telegram's 10 MB
-photo limit. Written atomically (encoded in memory, then renamed).
-
-**Args:**
-
-- `movie`: The MP4 to read.
-- `out_jpg`: Where the JPEG goes; its directory is created.
-- `max_side`: The longest side of the still, in pixels.
-
-### `_helpers.video_geometry`
-
-```python
-def video_geometry(movie: Path) -> tuple[float, int, int] | None
-```
-
-The duration in seconds, width and height of *movie*; None if unreadable.
-
-What an MTProto upload must declare itself: without ``hachoir`` Telethon
-labels an MP4 as a 1x1 video of 0 s, which a phone shows as a broken tile.
-
-**Args:**
-
-- `movie`: The MP4 to read.

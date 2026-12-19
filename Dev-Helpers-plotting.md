@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.plotting`
 
-*Generated from the source (v1.3.0, commit `v1.3.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -151,8 +151,9 @@ def active_exclusions(declared: Any, left_out: Any = ())
 
 Declare the positions the figures saved inside the block leave out by
 the user's declaration: each such figure carries a foot
-caption naming them WITH the reason — a level mean drawn without Pos02
-reads exactly like one drawn with it. Wrap the PER-LEVEL draws only: a
+caption naming them, with the reason where the line has room (every reason
+is in ``details``) — a level mean drawn without Pos02 reads exactly like
+one drawn with it. Wrap the PER-LEVEL draws only: a
 per-position figure of the excluded chamber is the proof of the reason,
 and does not leave it out. ``declared``: the stage's ``ReplicateGate``,
 or a ``{position: reason}`` map; empty is a no-op.
@@ -172,7 +173,11 @@ block draws, never another's; nothing left means no new text.
 
 ```python
 @contextlib.contextmanager
-def active_footnote(text: str | None)
+def active_footnote(
+    text: str | None,
+    *,
+    left_out: Iterable[tuple[str, str | None, Sequence[str]]] = (),
+)
 ```
 
 Add *text* to the foot caption of every figure saved inside the block,
@@ -180,11 +185,15 @@ beside the scope and declared-exclusion lines (one door, so the lines never
 overprint). Wrap the figures the note is true of; empty/None is a no-op.
 Blocks nest: a figure's own note inside a run-wide one adds a line below it,
 never replaces it. The caption is not wrapped for you: break a long
-note into lines that fit the figure's width.
+note into lines that fit the figure's width (`wrap_footnote`). The notes and
+the scope line together are held to `FIGURE_NOTE_MAX_WORDS` where the figure
+is stamped: what was computed, what the marks mean, what was left out; the
+why belongs on the analysis's wiki page.
 
 **Args:**
 
 - `text`: The note to add; leading and trailing whitespace is stripped, and empty or `None` adds nothing. The previous note is restored on exit.
+- `left_out`: What the stage's own rules leave out of the figures (levels a validation refused, say), as ``(phrase, reason, labels)`` entries: ``("left out (refused by division validation)", None, ["GFP at 5"])``. They join the ONE left-out line, after the declared, gate and reporter kinds, fitted by its rule, and are not prose, so the names never count against the budget. A label is shown as given, never folded into a range. Nested blocks add theirs after the outer block's; the previous entries are restored on exit.
 
 ### `_helpers.active_reporter_exclusions`
 
@@ -195,8 +204,8 @@ def active_reporter_exclusions(excluded: Any, labels: Any = None)
 
 Declare the positions whose REPORTER readout the figures saved inside the
 block leave out (``acquisition.reporter_excluded_positions``): each
-such figure carries a foot line naming them with the reason, beside the
-declared-exclusion lines. Wrap only the per-level REPORTER draws (expression,
+such figure names them on its left-out line, with the reason where the line
+has room, after the declared exclusions. Wrap only the per-level REPORTER draws (expression,
 promoter activity, reporter peaks): a growth figure keeps those positions and
 must not say otherwise. Empty is a no-op; the previous value is restored on
 exit.
@@ -210,7 +219,13 @@ exit.
 
 ```python
 @contextlib.contextmanager
-def active_scope(scope: str | None)
+def active_scope(
+    scope: str | None,
+    *,
+    whole: str | None = None,
+    record_dir: Path | None = None,
+    legend: Callable[[str], str] | None = None,
+)
 ```
 
 Declare the analysis scope for the figures saved inside the block.
@@ -218,6 +233,9 @@ Declare the analysis scope for the figures saved inside the block.
 **Args:**
 
 - `scope`: The analysis scope name (`whole_chamber`, `interface_<R>um`, `interface_both_<R>um`); `None` or the whole chamber adds no caption. The previous scope is restored on exit.
+- `whole`: The label the figures give the channel an ``interface_<R>um`` scope keeps over the whole chamber (its legend's name for it), so the caption names it; `None` says "partner", unless *record_dir* names it.
+- `record_dir`: With *whole* `None`, the ``Growth_rates_analysis/`` directory whose ``growth_scopes.json`` names the channel every position keeps whole (`io.scopes.unselected_channel`); a plate keeping different channels, or no record, leaves "partner" (a caption never fails a stage).
+- `legend`: How the figures name a channel (`channel_legend` over their palette, say), applied to the channel *record_dir* names; `None` shows the channel name.
 
 ### `_helpers.category_figsize`
 
@@ -276,17 +294,17 @@ that happened to be drawn first.
 def exclusion_caption(items: Any, width_in: float = 6.4, left_out: Any = ()) -> str
 ```
 
-The foot caption for declared exclusions, wrapped to ``width_in``, then
-the chambers the data's own gate left out, ``left_out`` (each line like "Pos02
-left out of the level statistics: below 20 cells per frame"; more than
-``_LEFT_OUT_NAMED_MAX`` per reason end in "and N more"); ``""``
-when there are none.
+The foot line for declared exclusions, then the chambers the data's own
+gate left out, ``left_out`` ("Pos02 left out of the level statistics: below
+20 cells per frame"): ONE line cut to ``width_in``, ending "and
+N more" past what fits (`_left_out_line`); ``""`` when there
+are none.
 
 **Args:**
 
 - `items`: The declared exclusions: a tuple of `(label, reason)` pairs, used as is, or anything else the declared-exclusion reader accepts (a `ReplicateGate`, a `{position number: reason}` or `{"PosNN": reason}` map).
-- `width_in`: Figure width in inches the lines are wrapped to (15 characters per inch, never under 40).
-- `left_out`: `(label, reason)` pairs the split's own gate left out; one line per reason, naming at most six chambers.
+- `width_in`: Figure width in inches the line is cut to (15 characters per inch, never under 40).
+- `left_out`: `(label, reason)` pairs the split's own gate left out.
 
 ### `_helpers.figure_is_uninformative`
 
@@ -489,27 +507,32 @@ forwarded to ``savefig`` only when set (``"tight"`` for growth_model).
 def reporter_exclusion_caption(items: Any, width_in: float = 6.4) -> str
 ```
 
-The foot lines for reporter-only exclusions ("Pos10, Pos11 reporter readout
-left out (declared): &lt;reason>"), positions sharing a reason on one line,
-wrapped to ``width_in``; ``""`` when there are none.
+The foot line for reporter-only exclusions ("Pos10, Pos11 reporter readout
+left out (declared): &lt;reason>"), positions sharing a reason named together,
+on one line cut to ``width_in`` (`_left_out_line`); ``""`` when there are
+none.
 
 **Args:**
 
 - `items`: ``(label, reason)`` pairs, or anything `active_reporter_exclusions` accepts.
-- `width_in`: Figure width in inches the lines are wrapped to.
+- `width_in`: Figure width in inches the line is cut to.
 
 ### `_helpers.scope_caption`
 
 ```python
-def scope_caption(scope: str | None) -> str
+def scope_caption(scope: str | None, whole: str | None = None) -> str
 ```
 
-``""`` for the whole chamber; the population an interface scope selects —
-per family, since the default ``interface_<R>um`` keeps the prototroph whole and a caption saying "cells within R" would misdescribe it.
+``""`` for the whole chamber; in a few words, the cells an interface scope
+shows — per family, since the default ``interface_<R>um`` keeps one channel
+whole and a caption saying only "cells within R" would
+misdescribe it. Why an interface scope is not a distance result is the
+wiki's How to interpret, not the figure's.
 
 **Args:**
 
 - `scope`: The analysis scope name; `None`, empty or a non-interface scope gives `""`.
+- `whole`: The figure's label for the channel ``interface_<R>um`` keeps over the whole chamber; `None` calls it "partner". Unused for ``interface_both_<R>um``, which keeps no channel whole.
 
 ### `_helpers.set_active_axis`
 
