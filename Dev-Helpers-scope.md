@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.scope`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -689,22 +689,17 @@ def _chamber_orientation(
 
 Resolve ``(opening_side, crop_height_px)`` for a position, or ``None``.
 
-The chamber is a dead end with ONE opening, and which edge it is varies per
-position. The opening is the edge AWAY from the stabilisation rectangle: that
-rectangle is drawn over the etched position-label band, which sits at the closed
-end, so a stab rect above the crop (smaller y-centre) means the chamber opens
-downward. Confirmed on one experiment's chambers of both orientations — one
-resolves "bottom" and its neighbour "top", and each agrees with the direction
-its tracked cells actually drift. (An earlier version of this docstring said the opening was the side the
-stab rect sits toward, which is the opposite of what the code does and of what
-the data shows.) Returns ``None`` — the caller skips the position, never guesses
-— when either rectangle is missing, degenerate, or the two y-centres coincide.
+The chamber has one opening, and its side varies between positions. The opening is
+the edge away from the stabilisation rectangle, which is drawn over the etched
+position label at the closed end. A stabilisation rectangle above the crop (smaller
+y-centre) therefore means that the chamber opens downward.
 
-Callers: the depth door (``_opening_depth_um`` / ``_depth_um``, through which
-growth_depth_analysis, partner_effect and single_cell_analysis report depth),
-single_cell_analysis's exit test, optical_flow's frame sheets and kymograph,
-and ``growth_of`` (which may only count biomass flux across the OPEN side;
-the other three are walls where the true flux is zero).
+Returns ``None``, and the caller skips the position, when either rectangle is
+missing or degenerate, or the two y-centres coincide.
+
+Callers: the depth functions (``_opening_depth_um`` / ``_depth_um``),
+single_cell_analysis's exit test, optical_flow's frame sheets and kymograph, and
+``growth_of``, which counts biomass flux only across the open side.
 
 ### `_helpers._clear_stale_outputs`
 
@@ -717,22 +712,18 @@ def _clear_stale_outputs(
 ) -> None
 ```
 
-Remove a runner's own prior output files from *out_dir* (best-effort).
+Remove a runner's own earlier output files from *out_dir* (best-effort).
 
-The ONE door for "clear what the last run left". Only files matching the
-caller's own ``_OUTPUT_GLOBS`` (widened by :func:`_stale_patterns`) are
-removed, so an unrelated file a user placed in the directory is untouched.
+Only files that match the caller's ``_OUTPUT_GLOBS`` (widened by
+:func:`_stale_patterns`) are removed. Any other file stays.
 
-Call it after the work has succeeded and before the writes, so a failed run
-never wipes a prior good one — and once per output directory, not once per
-metric, or the second metric's clear deletes the first metric's files.
+Call it after the work has succeeded and before the writes, so a failed run keeps
+the earlier results. Call it once per output directory: called per metric, the
+second call deletes the first metric's new files.
 
-``keep`` is the OUT-OF-SCOPE guard, and it exists because a position-scoped
-``growth_radius_movies`` run once deleted every other position's movies, having read "did not produce this run" as "stale". For anything the
-run was not asked to produce the correct answer is *unknown — leave it
-alone*, so a runner whose scope can be narrowed (a metric, a channel, a
-position) passes a predicate returning True for a matched file it must not
-touch. Omit it when the run always covers the whole family.
+``keep`` protects files this run was not asked to produce. A run narrowed to one
+metric, channel or position passes a predicate that returns True for each matched
+file it must leave. Omit it when the run always covers the whole family.
 
 ### `_helpers._collect_masks`
 
@@ -1026,26 +1017,18 @@ def _parse_position_index(pos_name: object) -> int | None
 
 The number of a position name: ``'Pos03'`` → 3, ``'Pos04-02'`` → 10402.
 
-THE position-number parser for a position NAME (a sample-sheet cell is
-``factors._position_number``'s job, which reads a chamber's name through
-here). Seven inline copies answered with three meanings — first digit run,
-trailing run, every digit joined — which agree on ``PosNN`` and disagree on
-anything else, twice within one file. ``None`` when the name
-carries no trailing number. Lives in this stdlib-only layer so `io.splits`
-shares it; re-exported by `_helpers.scope` as
-`_parse_position_index`. A chamber's name (``PosNN-kk``) is its number,
-`chamber_number`: read as the trailing run it would be chamber k,
-as the first run its image, either one a silent merge; a ``-`` tail that no
-chamber has (``Pos100-02``) is ``None``, never a number.
+The only parser for a position name. It reads the digits at the end
+of the name, and ``None`` when there are none.
 
-A bare decimal number is a position number written out by a float column
-(a position column with one blank cell reads back float, and ``str(2.0)`` is
-``"2.0"``): ``"2.0"`` is position 2, as the column twin
-(`_helpers.scope.position_numbers`) and the sample-sheet cell reader read
-the float 2.0. Its trailing digit run, ``0``, named no position.
-A fraction other than zero (``"1.5"``) is no position number: ``None``.
-``Pos02.2`` is not bare and still reads its trailing run, 2 (a chamber's old
-shown name, refused where a user writes one).
+A chamber's name (``PosNN-kk``) gives its own number, `chamber_number`,
+never that of its image or of another position. A ``-`` ending that no chamber has
+(``Pos100-02``) is ``None``.
+
+A column of position numbers with one blank cell is read as floats, so ``"2.0"`` is
+position 2. A fraction such as ``"1.5"`` is ``None``. ``Pos02.2`` is
+not a bare number, and its last digits give 2.
+
+`_helpers.scope.position_numbers` reads a whole column in the same way.
 
 **Args:**
 
@@ -1084,22 +1067,19 @@ ask it here (`CropStabOverlapHasOneDefinitionTests`).
 def _resolve_channels(config: Mapping[str, Any], stage: str | None = None) -> list[str]
 ```
 
-The channels a stage works on: `channels.selected`, narrowed by `<stage>.channels`.
+The channels a stage works on: `channels.selected`, narrowed by
+`<stage>.channels`.
 
-`channels.selected` is the experiment's channel set and every stage before
-tracking needs all of it — Phase is the stabilisation reference and the
-segmentation source GFP is derived from. But tracking and lineage then run
-per channel, and no growth analysis reads Phase, so on a co-culture a third
-of both stages is work nothing consumes (measured on one experiment: 60 of 180
-jobs each). `<stage>.channels` is the per-stage narrowing. Empty (the default)
-inherits `channels.selected`, except for STRAIN_DEFAULT_STAGES (tracking and
-lineage), where it means the strain channels: NON_STRAIN_CHANNELS are dropped
-unless nothing else is selected (no analysis reads Phase
-tracks on a co-culture). Listing Phase there tracks it again.
+The stages before tracking need every selected channel: Phase is the stabilisation
+reference, and GFP can be derived from it. No growth analysis reads Phase on a
+co-culture, so `<stage>.channels` can leave it out of later stages.
 
-A name the experiment does not select is dropped with a warning rather than
-honoured: the pixels for it do not exist, so passing it through would fail
-per position instead of once, here.
+An empty `<stage>.channels` (the default) inherits `channels.selected`. The
+exception is STRAIN_DEFAULT_STAGES (tracking and lineage), where empty means the
+strain channels: NON_STRAIN_CHANNELS are dropped unless nothing else is selected. List Phase there to track it.
+
+A name the experiment does not select is dropped with a warning, because no images
+exist for it.
 
 ### `_helpers._resolve_choice`
 
@@ -1478,9 +1458,9 @@ table so neighbouring frames never mix recorded and assumed time.
 
 - `frame_area`: Frame to the summed mask area (pixels) of every tracked cell on it.
 - `frame_cells`: Frame to the number of tracked cells on it; frames with no cells or no area are left out.
-- `frame_window_sums`: Frame to `(sum area*rate, sum area)` over the growth windows centred on it, every window of the channel; a frame without a positive sum gets no record.
+- `frame_window_sums`: Frame to `(sum area*rate, sum area)` over every growth window of the channel centred on it. A frame without a positive sum gets no record.
 - `frame_interval_min`: The nominal interval between frames in minutes; zero, negative or empty gives no records.
-- `window_frames`: The growth windows' length in frames; the size slope on each frame is fitted over the 2 * (window_frames // 2) + 1 frames centred on it (at least 3).
+- `window_frames`: The growth windows' length in frames. The size slope is fitted over that many frames centred on each frame (odd, at least 3).
 - `frame_minutes`: Absolute frame to recorded acquisition time in minutes; `None`, or a record missing any frame, falls back to `frame_interval_min` for the whole table.
 
 ### `_helpers.chamber_aliases`
@@ -1636,7 +1616,7 @@ to this.
 
 **Args:**
 
-- `palette`: Channel (or cell type) to colour, e.g. a `channel_color_map` or `channel_style` result; matched exactly, then case-blind. `None`, empty or a falsy entry falls through to the fallbacks.
+- `palette`: Channel (or cell type) to colour, e.g. a `channel_color_map` result; matched exactly, then ignoring case. `None` or a missing entry uses the fallbacks.
 - `channel`: The channel name or cell type to colour.
 
 ### `_helpers.channel_display_order`
@@ -1690,24 +1670,17 @@ prototroph line. A plain dict gives the channel name back.
 def channel_pair(config: Mapping[str, Any]) -> tuple[str, str]
 ```
 
-The two strain channels this stage's statistics are keyed on, IN ORDER.
+The two strain channels this stage's statistics are keyed on, in order.
 
-THE one door for "which pair", so `run`, `verify_*` and every worker agree
-([INV-11]). Everything below used to spell `"GFP"`/`"mCherry"` literally —
-dict keys, tuple iterations, `chan_a_df`/`chan_b_df`, the two-panel figures — so a
-genuine two-channel experiment labelled anything else found both channels at
-DISCOVERY, once discovery was widened, and then raised `KeyError` on the first
-`ch_res["GFP"]`. Not a regression, an unmoved wall.
+`run`, `verify_*` and every worker ask here, so they agree on the pair ([INV-11]),
+whatever the channels are called.
 
-Order is `growth_channels`' order and nothing else, which is what makes the
-focal/partner assignment reproducible: `pair[0]` is the focal of the first
-A3/A5 direction, `pair[1]` its partner. ROLES are not read from this — they
-come from the sheet (`channel_roles`), because which strain is the donor is a
-fact about the experiment, not about the order two directories are listed in.
+The order is that of `growth_channels`. `pair[0]` is the focal channel of the first
+A3/A5 direction and `pair[1]` its partner. The pair says nothing about roles, which
+come from the sheet (`channel_roles`).
 
-Fewer than two strain channels is a declared monoculture and has no partner;
-the callers already skip at rc=0 with a stated reason, so this returns the
-resolved names padded from the legacy pair rather than raising.
+An experiment with fewer than two strain channels has no partner, and the callers
+skip it. This function then pads the names from the default pair and does not raise.
 
 **Args:**
 
@@ -1779,7 +1752,7 @@ anything else WARNS once and gives the default.
 - `config`: The experiment config, or `None` (the default value).
 - `key`: The dotted config path, a key of `CONFIG_CHOICES`, for example ``"optical_flow.pairing_mode"``.
 - `warn`: Whether an unrecognised value is reported; `False` only where the same value is resolved, and reported, elsewhere in the same run.
-- `name`: For a name-keyed key (a ``*`` segment, e.g. ``"movies.channels.*.paint"``), the entry to read (a channel name); it replaces the ``*`` in the path read and in the setting a warning names.
+- `name`: For a key with a ``*`` segment (``"movies.channels.*.paint"``), the entry to read, such as a channel name. It replaces the ``*``, in warnings too.
 
 ### `_helpers.config_switch`
 
@@ -1808,8 +1781,8 @@ before any work.
 - `config`: The experiment config, or `None` (the default value).
 - `key`: The dotted config path, for example ``"growth_analysis.calculate_growth"``.
 - `default`: The value for an absent or null key; `None` takes the key's ``default_config`` value, and a key with none there raises `KeyError`.
-- `name`: For a name-keyed key (a ``*`` segment, e.g. ``"movies.channels.*.natural"``), the entry to read (a channel name); it replaces the ``*`` in the path read and in the setting a refusal names.
-- `invalid`: For a reader that must never raise (the notification senders): the value to use for anything but a JSON bool, after one warning naming the key and the value; `None` (a stage) refuses.
+- `name`: For a key with a ``*`` segment (``"movies.channels.*.natural"``), the entry to read, such as a channel name. It replaces the ``*``, in refusals too.
+- `invalid`: For a reader that must never raise: the value used for anything but a JSON bool, after one warning. `None` (a stage) refuses.
 
 ### `_helpers.configured_growth_channels`
 
@@ -1820,48 +1793,27 @@ def configured_growth_channels(
 ) -> tuple[str, ...]
 ```
 
-`growth_channels` from the CONFIG alone, before the sample sheet narrows it.
+`growth_channels` from the config alone, before the sample sheet narrows it.
 
-Everything below is the config half of that door. It exists separately for
-one caller: `factors.experiment_fluor_channels` falls back to it when the
-sheet cannot say, and asking the sheet-narrowed door from there would ask the
-sheet twice (and recurse). Every analysis calls `growth_channels`.
+Every analysis calls `growth_channels`. This is called directly only by it, by
+`factors.experiment_fluor_channels` for a sheet that cannot say, and by the channel
+pair when fewer than two channels resolve.
 
-Every growth stage discovers its work per channel: it opens
-``Tracking/PosNN/<channel>/`` and, through ``determine_split_run_order``, uses
-the same set to find which splits exist. Ten runners answered that question
-with the literal ``("GFP", "mCherry")`` — as ``DEFAULT_FLUOR_CHANNELS``, as a
-bare tuple, or as ``pos_dir / "GFP"`` — so on an experiment labelled any other
-way nothing was ever opened. That is not a scope bug, it is DATA LOSS: measured
-on one label-free experiment (``channels.selected = ["Phase"]``),
-where lineage had written 95929 tracks over 2020 frames and ``data_quality``
-still returned rc=1 "No lineage tables found … Run lineage first". The tables
-were on disk the whole time; nothing looked in ``Phase/``.
+In order:
 
-Resolution, in order:
+1. Take ``channels.selected``, narrowed by ``<stage>.channels``
+   (`_resolve_channels`).
+2. Drop ``NON_STRAIN_CHANNELS``. On a co-culture this removes Phase.
+3. If nothing is left, keep the result of step 1: a label-free experiment's strain
+   channel is Phase.
+4. If step 1 gave nothing, use ``DEFAULT_FLUOR_CHANNELS``.
 
-1. ``channels.selected``, narrowed by ``<stage>.channels`` where that stage has
-   one — i.e. ``_resolve_channels``, so a per-stage narrowing keeps working.
-2. Drop ``NON_STRAIN_CHANNELS``. On a co-culture this removes Phase, which has
-   no growth table.
-3. If step 2 left nothing, keep what step 1 gave. A label-free experiment's
-   strain channel is Phase, and returning nothing is the defect above.
-4. If step 1 gave nothing either — an empty or absent selection declares
-   nothing — fall back to ``DEFAULT_FLUOR_CHANNELS``.
+The default pair comes first, in ``DEFAULT_FLUOR_CHANNELS`` order, then the others
+in config order. Callers that take the first two as the pair, and the figure
+palette, depend on this order.
 
-Order is the pair first, in ``DEFAULT_FLUOR_CHANNELS`` order, then anything
-else in config order. Consumers that take the first two entries as the pair
-and the per-channel figure palette depend on that order. Sorting here means a
-config that happens to list mCherry first cannot silently swap either one.
-
-**A configured GFP+mCherry experiment therefore resolves to exactly the pair it
-resolved to before this helper existed**, whatever else it selects, so no
-already-analysed experiment moves. What changes is that an experiment labelled
-otherwise resolves to the channels it actually has instead of to nothing.
-
-This widens DISCOVERY only. It does not decide ROLES: a channel's role comes
-from the sample sheet (``channel_roles``), never from its position in this
-tuple.
+This decides which folders are read, never which strain a channel holds. The role
+comes from the sample sheet (``channel_roles``).
 
 **Args:**
 
@@ -1880,41 +1832,29 @@ def crop_stab_geometry_refusal(
 ) -> str | None
 ```
 
-Check a position's crop/stab rectangles where a stage APPLIES them.
+Check a position's crop and stabilisation rectangles where a stage applies them.
 
-Returns a message when the crop and stabilisation rectangles overlap, or
-either lies outside the frame ([INV-06]: the webapp refuses to save such a
-rect, but a hand-edited or imported config reaches a stage unchecked, and
-slicing past the frame would silently truncate), else ``None``. A turned
-image with no crop is refused too: the turn fills the frame's empty corners
-by reflection, and only a crop inside the turned picture keeps them out.
-``frame_shape`` is the ``(height, width)`` of the raw frame the rects are
-drawn on, called lazily, at most once, and only when a rect exists; ``None``
-from it (no frame to measure) means unknown: no bounds check, no noise. The
-caller passes the frame the rect REFERS TO, so it is never given a
-pre-cropped tree's frames. The caller fails
-THAT position with the message; its siblings proceed. A stage that only reads
-the geometry (a depth axis) does not call this.
+Returns a message, else ``None``, when:
 
-A chamber's crop is also refused when it overlaps the crop of another chamber
-of the same image: the cells there would be counted in both. The webapp's
-save refuses it too, but a hand-edited config reached the stages unchecked. Each chamber of such a pair is refused, naming the other; crops on
-different images never compare.
+* the two rectangles overlap, or either lies outside the frame ([INV-06]);
+* the image is turned and has no crop, which would keep its empty corners;
+* the crop overlaps that of another chamber of the same image, whose cells would be
+  counted twice. Both chambers are refused, each naming the other.
 
-Also warns, once for this call and never refusing, when
-``crop_stabilisation.positions.<pos>.cropping_rect_frame`` (the absolute frame
-the webapp showed when the rect was drawn) is not among the frames
-``listed_frames`` returns: a re-export that moved the first frame leaves the
-rect where it was. A missing key is silent (every older config lacks it) and
-``listed_frames`` is only called when the key is present, so the listing costs
-nothing otherwise.
+The webapp refuses some of these at the save. It does save a turn that breaks one,
+and a hand-edited config reaches a stage unchecked. The caller fails that position
+with the message, and the others go on. A stage that only reads the geometry, such
+as a depth axis, does not call this.
+
+Also warns, never refuses, when ``cropping_rect_frame`` (the frame the webapp showed
+when the rectangle was drawn) is not in the current export.
 
 **Args:**
 
 - `config`: The experiment config; the position's rectangles and `cropping_rect_frame` are read from `crop_stabilisation.positions.<pos_name>`.
 - `pos_name`: The position's name as the config keys it (e.g. `"Pos03"`).
 - `listed_frames`: Returns the absolute frame numbers the current export holds for the position; called only when `cropping_rect_frame` is recorded. `None` skips the check.
-- `frame_shape`: Returns the raw frame's `(height, width)` in pixels, or `None` when unknown; `None` itself skips the bounds check.
+- `frame_shape`: Returns the `(height, width)` of the raw frame the rectangles refer to; called at most once. `None`, given or returned, skips the bounds check.
 
 ### `_helpers.declared_interval_min`
 
@@ -2053,23 +1993,21 @@ def expand_roots(
 ) -> list[Path]
 ```
 
-Expand root globs (+ an optional registry file) into concrete directories.
+Expand root globs, and an optional registry file, into directories.
 
-The ONE door for "which experiment directories does this cross-experiment
-command read": ``growth-database``, ``aggregate`` and the study registry all
-resolve through it, so a glob, a literal path and an exclusion mean the same
-thing everywhere. Patterns are ``~``-expanded and may be globs (``**``
-allowed); a literal path is kept as-is. Results are deduplicated on their
-physical path and returned sorted per pattern, so a registry's order is the
-output's order.
+Every command that reads several experiments resolves its roots here:
+``growth-database``, ``aggregate`` and the study registry. A glob, a literal path
+and an exclusion therefore mean the same thing in each.
 
-``exclude`` holds literal paths (or globs) that are dropped even when an
-include pattern matches them — that is how a study keeps a broad include glob
-and still leaves out the one unusable date, with the reason recorded beside
-it in the registry rather than in someone's memory.
+Patterns are ``~``-expanded and may be globs (``**`` allowed). A literal path is
+kept as it is. Results are deduplicated on their physical path and sorted within
+each pattern, so a registry's order is the output's order.
 
-Never auto-globs the cwd (the config-path foot-gun class): an empty result is
-returned rather than silently ingesting the working tree.
+``exclude`` drops paths that an include pattern matches. A study uses it to keep a
+broad glob and leave out one unusable date, with the reason in its registry.
+
+The working directory is never searched by default: no pattern gives an empty
+result.
 
 **Args:**
 
@@ -2237,7 +2175,7 @@ reporters. Every stage refuses such a value by name before its runner starts
 **Args:**
 
 - `config`: The experiment config; only `acquisition.fluorescence_is_expression` is read (absent or null means False).
-- `invalid`: For a reader that must never raise (`friendchip status`, the webapp's hints): the value for anything but a JSON true or false, after one warning naming it; `None` (a stage) refuses.
+- `invalid`: For a reader that must never raise (`friendchip status`, the webapp's hints): the value for anything but a JSON bool, after one warning. `None` refuses.
 
 **Raises:**
 
@@ -2376,26 +2314,20 @@ def growth_channels(
 ) -> tuple[str, ...]
 ```
 
-The ONE door for "which channels does a growth analysis read tables under".
+The channels whose tables a growth analysis reads.
 
-`configured_growth_channels` (the config), narrowed by the sample sheet: a
-channel the sheet declares absent at EVERY selected position is dropped, with
-ONE log line saying so. A campaign that writes one config template names
-mCherry in `channels.selected` on its GFP-only experiments too; without this,
-every growth stage discovers mCherry's absence per position and logs ~200
-"Channel folder missing" / "Missing lineage directory" warnings a run — the
-reason is in the log, but as noise, not a statement. Segmentation and tracking already skip such
-a channel by declaration; this is the same fact reaching the growth
-stages.
+This is `configured_growth_channels` narrowed by the sample sheet. A channel the
+sheet declares absent at every selected position is dropped, with one log line.
+Without this, a config template that selects mCherry on a GFP-only experiment makes
+each stage warn about a missing folder at every position.
 
-The sheet is read through `experiment_fluor_channels`, so its rules hold here:
-absence of a declaration is not a declaration of absence (no species column,
-or any selected position the sheet names no channel for, leaves the config's
-answer untouched), and a mixed experiment (say 15 co-culture + 5
-monoculture positions) keeps both channels. The narrowing never empties the
-set — a label-free experiment's only strain channel is Phase, which no sheet
-names, and returning nothing is the data loss `configured_growth_channels`
-describes — and never reorders it.
+The sheet is read through `experiment_fluor_channels`. With no species column, or
+with a selected position whose channel the sheet does not name, the config's answer
+stands. An experiment that mixes co-culture and monoculture positions keeps both
+channels.
+
+The narrowing never reorders the channels, and it never leaves none: a label-free
+experiment's only strain channel is Phase, which no sheet names.
 
 **Args:**
 
@@ -2412,17 +2344,15 @@ def growth_of_geometry(
 ) -> GrowthOfGeometry
 ```
 
-THE reading of ``growth_of``'s geometry keys, for run, verify and figures.
+The one reading of ``growth_of``'s geometry keys, for run, verify and figures.
 
-`run` and `_verification_provenance` each parsed them, with inline fallbacks
-that disagreed with ``default_config`` (``analysis_type`` "single" vs
-"multi", ``h_slices`` 4 vs 1, ``v_slices`` 3 vs 5); a key changed on one side
-only reads "stage parameters changed" forever. Fallbacks now come from the
-store; every config on the share carries all four keys, so no run changes.
+An absent key takes its ``default_config`` value, so a run and its verifier agree.
+An unrecognised `analysis_type` warns and runs the default, `multi`. An
+absent or unparseable `roi` gives `None`.
 
 **Args:**
 
-- `config`: The experiment config; the `growth_of` section is read, an absent `analysis_type`, `h_slices`, `v_slices` or `margin` taking its `default_config` value and an absent or unparseable `roi` giving `None`. `analysis_type` resolves through `config_choice`, so an unrecognised value warns and runs the default `multi`. Slice counts are clamped to 1-10 and the margin to 0-200 px.
+- `config`: The experiment config, read for its `growth_of` section. Absent keys take their `default_config` value. Slice counts are clamped to 1-10, the margin to 0-200 px.
 - `warn`: Whether an unrecognised `analysis_type` is reported; `False` where the stage that owns the key reports it on its own driver.
 
 ### `_helpers.identity_table`
@@ -2516,26 +2446,24 @@ never a growth table.
 ### `_helpers.kept_split_tokens`
 
 ```python
-def kept_split_tokens(config: Any, section: str) -> tuple[frozenset[str], bool] | None
+def kept_split_tokens(config: Any, section: str) -> frozenset[str] | None
 ```
 
-``(tokens, root_kept)``: the split folders a reader takes one stage's
-per-split outputs from, and whether it takes the unsplit run's flat files;
-``None`` when ``splits.split_ranges`` declares no split, so every folder is
-read.
+The tokens of the split folders whose outputs a reader takes.
 
-The tokens (`sanitize_split_label`) are the declared splits, an entry
-without a valid range left out as every runner leaves it
-(`_resolve_split_ranges`), plus the splits ``<section>.selected_splits``
-names. ``root_kept`` is always false: once a split is declared the unsplit
-run's flat files are an earlier run's, even when the selection names the
-root (`ROOT_SPLIT_LABEL` / `ROOT_SPLIT_TOKEN`), since every stage refuses
-the root in a selection then; the readers name them as left
-out, as they name an undeclared split's folder. Judged by name
-against the config, never by walking the tracking tree: a study member may
-have none.
-The one rule for the aggregate's CSV (its rows, `undeclared_split_rows`)
-and time course (`growth_time_files`) and the warehouse.
+``None`` when ``splits.split_ranges`` declares no split: every folder and the
+unsplit run's flat files are then read.
+
+Otherwise the tokens (`sanitize_split_label`) are the declared splits with a valid
+range (`_resolve_split_ranges`), plus the splits ``<section>.selected_splits``
+names. The root is never among them, even when the selection names it: with a split
+declared, the flat files are an earlier run's.
+
+Folders are judged by name against the config. The tracking tree is not read,
+because a study member may have none.
+
+This one rule serves the aggregate's table (`undeclared_split_rows`), its time
+course (`growth_time_files`) and the warehouse.
 
 **Args:**
 
@@ -2676,7 +2604,7 @@ runner then read it by — the shape of an earlier colour-validator bug.
 
 **Args:**
 
-- `raw`: The configured value, e.g. ``positions.selected``. A list or tuple is read item by item; any other value (``None``, a string, a dict) gives an empty list.
+- `raw`: The configured value, e.g. ``positions.selected``. A list or tuple is read item by item; any other value gives an empty list.
 
 ### `_helpers.name_with_metric`
 
@@ -2906,7 +2834,7 @@ this module is the stdlib-only base every other helper imports from.
 
 - `counts_by_frame`: Absolute frame number to that frame's count of the channel's cells.
 - `min_cells`: The smallest smoothed count that counts as present (default 3).
-- `smoothing`: The rolling median's width in frames (default 9), centred on each frame: 2 * (smoothing // 2) + 1 frames, so an even value is rounded up; the window shrinks at the ends.
+- `smoothing`: The centred rolling median's width in frames (default 9). An even value is rounded up, and the window shrinks at the ends.
 - `missing_is_zero`: What a frame absent from `counts_by_frame` means: True counts it as 0 cells over the whole span, False leaves it out (not measured).
 
 ### `_helpers.read_lineage_csv`
@@ -2939,7 +2867,7 @@ can count it as a failed read rather than as a table with nothing to give. A ``r
 - `csv`: The lineage per-cell table to read.
 - `wanted`: The columns to read, where present; absent ones are skipped silently.
 - `required`: Columns the header must hold, else `None` is returned without reading the body.
-- `raise_unreadable`: Raise the `OSError` of a read that failed, or a `ValueError` naming the file for a decode or parse error, after logging it, instead of returning `None`.
+- `raise_unreadable`: True logs a failed read and raises it, instead of returning `None`: the `OSError`, or a `ValueError` naming the file for a parse error.
 
 ### `_helpers.read_registry`
 
@@ -2964,25 +2892,21 @@ def renderer_slots(
 
 ``{channel name (lower) → renderer slot}``, from `growth_channels`.
 
-The slots used to be assigned by substring — ``"gfp" in ch.lower`` took
-the first, ``mcherry``/``mch``/``tritc`` the second, and any other name was
-``continue``d past. On a label-free experiment the strain channel IS Phase
-(`growth_channels`), so every position was skipped and the stage reported
-rc=0 "10 position(s) processed" over an empty ``movies/`` and ``plots/``. The slots were then still NAMED GFP and
-mCherry and coloured by that name, so a YFP strain took the GFP slot's
-colour and a label-free Phase was drawn in the first slot's.
+The channels take the slots in `channel_display_order`, the order in which a legend
+lists their cell types, prototroph first. A slot is only a draw order, the same for
+any fluorophore, and says nothing about colour.
 
-The channels take the slots in `channel_display_order` — the order a legend
-lists their cell types, prototroph first — so the slot is only a draw order
-and the same for any fluorophore. Without *expt_config* that order falls back
-to the channel names. Phase on a co-culture is not a strain channel and is
-not in the map. A third strain channel has no slot: the renderer is
-two-channel, and it is skipped with a warning rather than silently dropped.
+Without *expt_config* the order falls back to the channel names. Phase on a
+co-culture is not a strain channel and has no slot; on a label-free experiment it is
+the strain channel and has one.
+
+The renderer draws two channels. A third strain channel has no slot and is skipped
+with a warning.
 
 **Args:**
 
 - `config`: The experiment config, read through `growth_channels`.
-- `expt_config`: The experiment type the cell-type order comes from (a preset name or an `ExperimentStyle`); `None` declares no role: channels go by name, except that GFP and mCherry follow any other channel.
+- `expt_config`: The experiment type that gives the cell-type order (a preset name or an `ExperimentStyle`). `None`: channels go by name, GFP and mCherry last.
 
 ### `_helpers.report_positions_without_data`
 
@@ -3206,18 +3130,18 @@ def skipped_cell_props_refusal(tables: Iterable[Path]) -> str | None
 
 Why a stage cannot read these lineage tables, or ``None``.
 
-A table lineage built with `lineage.skip_cell_props` on carries none of the
-`CELL_PROP_COLUMNS` (no area, centroid, axes or intensity), which the growth
-analyses read and the growth rates the movies draw are fitted from, so the
-stage refuses it by name rather than fail on a missing column or
-measure nothing. The text names no stage, as the movies and the Tracking Viewer
-show it too. A table holding any of them is passed: the
-setting drops them all together, and a table lacking only some is not its
-work. It reads
-what is ON DISK, not the current setting: the table lineage wrote
-(`RAW_LINEAGE_CSV_NAME`) when it sits beside the one given, since an older
-growth-rate table there can still carry the columns lineage has since dropped.
-A table with no rows is passed over. Runs on the driver, before any output.
+A table built with `lineage.skip_cell_props` on has none of the `CELL_PROP_COLUMNS`
+(area, centroid, axes, intensity). The growth analyses need them, so the stage
+refuses the table by name. The text names no stage, because the movies and
+the Tracking Viewer show it too.
+
+A table that holds any of these columns passes, and so does a table with no rows:
+the setting drops all of them together.
+
+The check reads what is on disk, not the current setting. It reads the table lineage
+wrote (`RAW_LINEAGE_CSV_NAME`) when that sits beside the one given, since an older
+growth-rate table can still carry the columns. It runs on the driver, before any
+output.
 
 **Args:**
 
@@ -3332,7 +3256,7 @@ no range.
 **Args:**
 
 - `config`: The experiment config; only `splits.split_ranges` is read.
-- `split_token`: The sanitised split token (as in a split's output directory), matched against each configured name's sanitised spelling, or its spelling as written ignoring case; `None`, empty or the root token gives `None`.
+- `split_token`: The sanitised split token, matched against each configured name, sanitised or as written (case ignored). `None`, empty or the root token gives `None`.
 
 ### `_helpers.stale_cut_refusal`
 
@@ -3345,29 +3269,24 @@ def stale_cut_refusal(
 ) -> str | None
 ```
 
-Why a stage cannot read these splits' growth tables, or ``None``: every
-stale one named, a split's cut and, on a channel that is not cut, a fitted table.
+Why a stage cannot read these splits' growth tables, or ``None``.
 
-A split cut out of a whole-movie lineage table is read only while it is the
-cut of the current movie table over the window the config declares now
-(`stale_cut_reason`): after lineage rebuilds the table, or a split is moved,
-the cut on disk is an earlier one's until growth_analysis cuts it again. A declared split growth_analysis has not cut yet is named
-too (`NOT_CUT_YET`), so a stage run before it names growth_analysis, never
-lineage; one declared outside the span the movie was tracked over names
-tracking and lineage, which growth_analysis would refuse it for
-(`RETRACK_ADVICE`). A split with no cut folder that
-``growth_analysis.selected_splits`` leaves out, which growth_analysis will
-never cut, is skipped, named in one warning (`LEFT_UNCUT`), as on a
-per-split tree; a stale cut of such a split
-is refused, saying that no stage cuts it again. Runs
-on the driver, before any output, beside the cell properties
-refusal; the cut of a split the config no longer declares passes (no stage
-reads it; growth_analysis removes it).
+On a whole-movie tree, a split's cut is read only while it matches the current movie
+table and the window the config declares (`stale_cut_reason`). Refused,
+each split named:
 
-An unsplit tree, or one tracked per split, has no cut: there growth_analysis's
-fitted table beside a lineage table rebuilt since holds another tracking's
-cells, and is refused the same way, naming growth_analysis
-(`SplitLineage.stale_fit_reason`, which keeps a table no record speaks of).
+* a stale cut, also of a split that ``growth_analysis.selected_splits`` leaves out;
+* a declared split that is not cut yet (`NOT_CUT_YET`);
+* a split outside the span the movie was tracked over (`RETRACK_ADVICE`).
+
+A split with no cut that the selection leaves out is skipped with one warning
+(`LEFT_UNCUT`). The cut of a split no longer declared passes, because no
+stage reads it.
+
+On any other tree, a fitted growth table older than its lineage table is refused too
+(`SplitLineage.stale_fit_reason`).
+
+Runs on the driver, before any output.
 
 **Args:**
 
@@ -3381,20 +3300,19 @@ cells, and is refused the same way, naming growth_analysis
 def study_type_colours(given: Mapping[str, Sequence[str]]) -> dict[str, str]
 ```
 
-Cell type -> colour for a figure that pools several experiments.
+Cell type to colour, for a figure that pools several experiments.
 
-``given`` holds, per type, the colours its members' identity records drew
-it in. A member numbers its Culture words with no role colour
-(`OTHER_CULTURE_COLOURS`) in ITS sheet's order, so the first member's colour
-for "Type A" can be another's for "Type B", and a study figure that took the
-first row's colour drew one type in different colours from run to run, or two
-types in one. Where the members agree — each neutral type
-in one colour, no two types sharing one — those colours are kept, so the
-study draws what each member drew. Otherwise every type drawn only in those
-neutral colours is renumbered over the study, in sorted type order, skipping
-any colour another type already holds. Every other type keeps the colour
-its members drew it in most often (a role's colour is the same in every
-member). A type no member coloured is left out — the caller's fallback.
+``given`` holds, for each type, the colours its members' identity records drew it
+in. A Culture word without a role colour takes one from `OTHER_CULTURE_COLOURS`,
+numbered in each member's own sheet order, so two members can give it different
+colours.
+
+When the members agree (each such type in one colour, no two types sharing one),
+those colours are kept. Otherwise every type drawn only in those neutral colours is
+renumbered over the study, in sorted order, skipping colours another type holds.
+
+Every other type keeps the colour its members used most often. A type that no member
+coloured is left out, and the caller falls back.
 
 **Args:**
 
@@ -3435,7 +3353,7 @@ derivation such a stage's run and verify share ([INV-11]).
 
 - `config`: The experiment config; ``positions.selected`` is read.
 - `table`: The table the rows are read from, named as each entry's source and in `PositionSelection.refusal`.
-- `positions`: The table's position numbers (`position_numbers` of its ``position`` column; a NaN or a repeat is ignored); `None` reads them from ``table``. A table that cannot be read, or has no ``position`` column, holds no position, so nothing is narrowed.
+- `positions`: The table's position numbers (`position_numbers`; NaN and repeats ignored). `None` reads them from ``table``; a table without readable positions narrows nothing.
 
 ### `_helpers.test_frame_window`
 
@@ -3463,7 +3381,7 @@ split before it is truncated.
 - `start_frame`: The run's first frame.
 - `end_frame`: The run's last frame; negative means open-ended.
 - `split_range`: The split's configured `(start, end)` frames (`split_range_for_token`), a negative end being open-ended; `None` applies no clamp.
-- `max_frames`: How far past the clamped start the window reaches: the returned end is at most start + max_frames and is inclusive, so up to max_frames + 1 frames.
+- `max_frames`: How far past the clamped start the window reaches. The returned end is inclusive, so the window holds up to max_frames + 1 frames.
 
 ### `_helpers.test_scope_positions`
 
@@ -3497,7 +3415,7 @@ runners hold positions as ``(number, path)`` pairs as often as bare numbers.
 
 - `positions`: The stage's positions, as names, numbers or `(number, path)` pairs; returned unchanged outside test mode or when there is at most one.
 - `test`: Whether this is a `--test` run; False returns `positions` as is.
-- `level_of`: Identifier to grouping level (e.g. a `build_group_map` result); `None` or empty reduces to the single highest-index position, as do fewer than two distinct levels. Otherwise a position with no level is not picked.
+- `level_of`: Identifier to grouping level (a `build_group_map` result). An entry with no level is not picked. With fewer than two levels, or `None`: the highest-index position.
 - `key`: Maps an entry to the identifier `level_of` is keyed by; `None` uses the entry itself.
 - `max_levels`: How many distinct levels to keep a position at: the lowest and the highest for 2 (the default), evenly spaced in between for more.
 

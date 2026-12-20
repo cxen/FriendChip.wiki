@@ -1,30 +1,24 @@
 # Developer reference: `_helpers.allocation`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
-Allocation-aware resource ceilings (SLURM / cgroup) for the sizing paradigm.
+Resource ceilings of this job's allocation (SLURM or cgroup).
 
-FriendChip sizes concurrency by *probing real hardware at runtime* (probe → size →
-cap). On a SLURM/cgroup-confined node the
-kernel and ``/proc`` still report the **physical** box, but the job is allocated only
-a slice — so an unmodified probe over-sizes and the task thrashes its shared cores or
-gets cgroup-OOM-killed. This module is the single home for "what did this job actually
-get allocated", so the existing sizers (``_n_workers``, ``_cpu_pack``,
-``_host_available_bytes``, ``_plan_gpu_execution``, ``run_jobs_parallel``) consume a
-*ceiling* rather than the raw node number — the probe now reads the allocation.
+FriendChip sizes its work to the hardware it finds at run time. On a cluster node the
+system reports the whole machine, while the job holds only a slice of it. Sized to the
+machine, the job would overload its cores or be killed for memory. The sizers
+(``_n_workers``, ``_cpu_pack``, ``_host_available_bytes``, ``_plan_gpu_execution``,
+``run_jobs_parallel``) therefore read their ceilings from here.
 
-Precedence, highest first: **explicit config override → SLURM env / cgroup limit →
-physical node**. Every function is best-effort: an unreadable signal is skipped, and
-with no signal at all the result degrades to the physical-node value — so this is a
-no-op on an unconfined workstation and on macOS (the self-hosted Mac runner).
+Precedence: the config's override, then the SLURM environment and cgroup limits, then
+the physical node. A signal that cannot be read is skipped. With none, the node's value
+is used, as on a workstation or a Mac.
 
-Stdlib-only and importing nothing from the package, so it sits *below* ``scope.py`` in
-the dependency order and ``scope`` can import ``_effective_cpu_count`` from here
-without a cycle. Overrides are read from a plain ``compute`` dict (``max_cpus`` /
-``max_ram_gb`` / ``max_gpus``, ``0`` = auto) rather than via ``_section`` for the same
-reason.
+Imports only the standard library, so ``scope`` can import it without a cycle. Overrides
+come from a plain ``compute`` dict (``max_cpus`` / ``max_ram_gb`` / ``max_gpus``, ``0``
+= auto).
 
 ### `_helpers._allocated_cpus`
 
@@ -56,25 +50,17 @@ the allocation; falls back to ``SLURM_GPUS_ON_NODE`` / ``SLURM_GPUS``.
 def _allocated_memory_bytes() -> int | None
 ```
 
-Auto-detected host-RAM ceiling for this job in bytes, or ``None`` when no
-confinement signal is readable (unconfined box → caller keeps the psutil value).
+This job's host-RAM ceiling in bytes, or ``None`` when no limit can be read.
 
-``min`` of whichever are present: the cgroup v2 headroom, the cgroup v1
-headroom, and the SLURM grant. Each cgroup reader takes the minimum headroom
-across EVERY enclosing limit, not the nearest one — the limits are
-hierarchical, so a parent squeezed by a sibling binds us however roomy our own
-level looks. Both readers resolve this process's OWN cgroup via
-``/proc/self/cgroup`` rather than reading the absolute root path, which is what
-makes them work under a plain ``sbatch``.
+The smallest of those present: the cgroup v2 headroom, the cgroup v1 headroom and
+the SLURM grant. All three are bytes the job may still use, so they can be compared.
 
-All three candidates are "bytes we may still use", which is why they can be
-min-ed against each other. The v1 reader used to return the LIMIT instead, so
-the same allocation read roomier under v1 than v2 by whatever was already in
-use; it now subtracts ``memory.usage_in_bytes`` like its v2 counterpart.
+Each cgroup reader takes the smallest headroom across every enclosing limit, not the
+nearest one. Both find this process's own cgroup through
+``/proc/self/cgroup``, which works under a plain ``sbatch``.
 
-Warns once when running under SLURM with **no** signal at all: that is the case
-where [INV-20] silently degrades to node-wide sizing, and the whole point of the
-invariant is that it must not do so unnoticed.
+On ``None`` the caller keeps the free RAM psutil reports. Under SLURM with no signal
+at all it warns once, because the stage is then sized to the whole node ([INV-20]).
 
 ### `_helpers._effective_available_bytes`
 

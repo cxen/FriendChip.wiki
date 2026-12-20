@@ -1,62 +1,28 @@
 # Developer reference: `_helpers.resume`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
-Per-job resume records, co-located with the outputs they describe.
+Records that decide whether a job's outputs can be kept ([INV-21]).
 
-Phase R1 of the resume-and-reporting plan, and the mechanism behind the
-proposed **[INV-21]**.
+Each record lies inside the output directory it describes. It is written last,
+atomically, and checked against the disk. A job is complete only when:
 
-The bug this exists to kill
----------------------------
-Deleting a position's outputs did not force a re-run — it silently skipped::
+1. its record (``_job.json``) exists and can be read;
+2. ``n_outputs`` matches the files on disk;
+3. ``inputs_fingerprint`` matches the current inputs, where the stage checks them.
 
-    $ rm -rf Tracking/Pos03
-    $ friendchip tracking --config …
-    Pos03/Phase — done                        <- printed three times
-    0 done, 9 missing output(s)                                    19.8 s
+Deleting an output directory therefore makes the job run again, and so does a job killed
+while writing, which leaves no record. The rule behind it: a status record must be
+checked against the thing it describes.
 
-``Tracking/checkpoints/Pos03_GFP_starvedDrug_tracking.json`` survived the deletion,
-and the skip test read it and validated nothing::
+When two stages write into one directory, the second passes ``name=`` for a record of
+its own, and the first passes ``owns_dir=False``, so the other stage's files do not
+change its count.
 
-    if ckpt and ckpt.get("completed"):
-        skip
-
-This is the fourth instance of one shape in a month, now a standing rule:
-
-    A status record must be derived from, or validated against, the artifact it
-    describes.
-
-The design
-----------
-**There is no separate resume checkpoint. Resume is decided by asking the
-output.** The record lives *inside the output directory*, is written **last** and
-atomically, and is validated against what is actually on disk:
-
-1. ``_job.json`` exists and parses
-2. ``n_outputs`` matches the real file count
-3. ``inputs_fingerprint`` matches the current inputs
-
-``rm -rf <output dir>`` then forces a re-run by construction, and a job killed
-mid-write leaves no manifest, so it re-runs and self-heals. Tier 3 additionally
-catches "inputs changed underneath us" — re-segment a position and re-run
-tracking, and today it skips, because the outputs exist but were computed from
-masks that no longer do.
-
-When a directory has **two owners**, the second one passes ``name=``. A stage that
-writes IN PLACE beside another stage's outputs (``accessory_masks`` into
-``segmentation``'s mask directories) must not reuse ``_job.json``: it would
-overwrite the record the first stage resumes from, silently costing an hour of
-GPU work on the next run. A differently-named record co-locates just as well —
-``rm -rf`` still takes both — and the owner of the shared directory switches to
-``owns_dir=False`` so the *other* stage's files no longer move its count.
-
-One file per job keeps this concurrency-safe: workers each write their own,
-with no contention. That was always right about the old design — only the
-*location* was wrong. ``.friendchip/reports/`` stays per-stage and is a pure
-reporting artifact; nothing here reads it, and no skip path may.
+Each worker writes only its own record. ``.friendchip/reports/`` is for reporting, and
+nothing here reads it.
 
 ### `_helpers.FORCED_REASON`
 
@@ -181,27 +147,20 @@ def item_is_complete(
 ) -> ResumeDecision
 ```
 
-May this ONE output be skipped? The per-item analogue of ``job_is_complete``.
+Whether this one output may be skipped, where a directory holds many.
 
-``job_is_complete`` decides a whole directory, which is the wrong granularity
-where one directory holds many independently-produced outputs — every
-position's movie lands in the same condition directory, and a directory-wide
-count cannot say *which* position is stale. ``items`` is the record the stage
-wrote beside those outputs, keyed by filename.
+``job_is_complete`` decides for a whole directory. Where every position's movie lies
+in one directory, a file count cannot say which position is out of date. ``items``
+is the record the stage wrote beside the outputs, keyed by filename.
 
-Presence is still never enough ([INV-21]): the item must be **recorded**, its
-file must be on disk, and both fingerprints must match. An unrecorded file is
-deliberately not complete — that is the case where a previous run's leftover
-would otherwise answer this run's question, which is the whole reason the
-verification sweep exists.
+The item must be recorded, its file must be on disk, and both fingerprints must
+match ([INV-21]). A file that is not recorded is not complete: it may be an earlier
+run's.
 
-``force``: as for ``job_is_complete`` — "not complete", before any record is
-read.
+``force`` answers "not complete" before any record is read.
 
-Unlike ``job_is_complete`` there is no legacy allowance for a record without
-``params_sha256``: every per-item record has carried one since the first
-(``item_fingerprint`` always writes it), so a record lacking it was not
-written by this helper and cannot say what it was computed with.
+Unlike ``job_is_complete``, a record without ``params_sha256`` always fails, because
+``item_fingerprint`` has always written one.
 
 **Args:**
 
@@ -209,7 +168,7 @@ written by this helper and cannot say what it was computed with.
 - `item`: The output's file name, the key in ``items``.
 - `items`: The stage's per-item record (`load_manifest_items`); ``None`` or not a mapping means nothing is recorded.
 - `inputs`: The job's input files, fingerprinted by name, size and mtime (`fingerprint_inputs`); ``None`` is no inputs.
-- `params`: The settings the job's output depends on (`fingerprint_params`); ``None`` or empty fingerprints as ``""``. The recorded hash must equal it exactly: an empty one fails when ``params`` is given (unlike `job_is_complete`), and a record without one always fails.
+- `params`: The settings the output depends on (`fingerprint_params`); ``None`` or empty fingerprints as ``""``. The recorded hash must equal it exactly.
 - `force`: Answer "not complete" without reading the record.
 
 ### `_helpers.job_is_complete`
@@ -230,45 +189,32 @@ def job_is_complete(
 ) -> ResumeDecision
 ```
 
-May this job be skipped? Presence alone is never enough.
+Whether this job may be skipped. Outputs on disk alone are never enough.
 
-``check_inputs`` gates tier 3 (R5 in the plan) because turning it on makes
-previously-skipped work start re-running — a real behaviour change that
-should land on its own, not as a side effect of adopting the helper.
+``check_inputs`` also compares the input files, so a job whose inputs changed runs
+again.
 
-``owns_dir=False`` is for a manifest describing a NAMED SUBSET of a directory
-it shares with other outputs (``growth_radius_analysis`` writes its two
-reused CSVs beside plots, a range table and the index it always recomputes).
-The whole-directory file count is meaningless there, so it is replaced by the
-exact check it was ever a proxy for: every recorded output is still present.
-It is also what a directory with a SECOND writer needs — ``accessory_masks``
-drops a ``_binary.tif`` beside every one of ``segmentation``'s masks, which
-doubles the count of a directory segmentation is otherwise right about.
+``owns_dir=False`` is for a directory shared with other outputs, or with a second
+stage. The file count means nothing there, so every recorded output must be present
+instead.
 
-``name`` selects which record to read when a directory holds more than one
-(see :func:`job_manifest_path`).
+``name`` selects the record when a directory holds more than one
+(:func:`job_manifest_path`).
 
-``require_params`` (with ``params`` given) withdraws the legacy allowance for
-THIS stage: a record with no ``params_sha256`` is not complete, because it
-cannot say what it was computed with. Opt-in per stage — the user's call for
-the stages whose records predated a full fingerprint.
+``require_params`` (with ``params``) refuses a record without ``params_sha256``,
+which cannot say what it was computed with.
 
-``force`` is the caller's ``--force`` (or its test mode): the answer is "not
-complete" before any record is read, so no fingerprint is paid for an answer
-that will be ignored. It lives HERE, at the one door, because for its first
-months the flag was honoured by only three of the stages that resumed — the
-rest read it nowhere and resumed straight past it.
-A rule in the maintainers' test suite requires every run-path caller to
-pass it.
+``force`` is the caller's ``--force`` or test mode. It answers "not complete" before
+any record is read, and every run path passes it.
 
-Always returns a *reason*; pass the decision to `log_resume_decision`, which
-says it either way ("Skipping …" / "Running …").
+Always returns a *reason*. Pass the decision to `log_resume_decision`, which logs it
+either way.
 
 **Args:**
 
 - `output_dir`: The job's output directory, where its record lives.
-- `inputs`: The job's current input files, compared with the recorded fingerprint (`fingerprint_inputs`: name, size and mtime) only when ``check_inputs`` is set, ignored otherwise; ``None`` is no inputs.
-- `params`: The settings the job's output depends on (`fingerprint_params`); ``None`` or empty skips the parameter check. A recorded fingerprint that differs is a change; a record without one passes unless ``require_params`` is set.
+- `inputs`: The job's current input files, compared by name, size and mtime (`fingerprint_inputs`) only with ``check_inputs``. ``None`` is no inputs.
+- `params`: The settings the output depends on (`fingerprint_params`). ``None`` or empty skips the check. A record without a fingerprint passes unless ``require_params`` is set.
 - `suffixes`: Lower-case file-name endings that count as outputs in the whole-directory count (e.g. ``(".tif")``); ``None`` counts every file except the records and writer temps.
 - `check_inputs`: Also compare the recorded input fingerprint with ``inputs`` (an empty recorded one passes).
 - `deep`: Also require every recorded output file to be present when the job owns the directory (always required with ``owns_dir=False``).
@@ -338,39 +284,29 @@ def manifest_contradicts_disk(
 ) -> str | None
 ```
 
-The reason this job's own record disagrees with what is on disk, else None.
+Why this job's record disagrees with what is on disk, else None.
 
-The **verification** counterpart to :func:`job_is_complete`, which answers the
-resume question. A `verify_*` that only asks "does the file exist?" gets
-strictly MORE permissive with time — every run leaves its outputs in place, so
-the next run's verifier is satisfied by the previous run's work. Measured on
-``growth_radius_movies``: a stage whose own message read "Wrote 0
-interface movie(s)" carried ``checkpoint: verified`` against 28 movies rendered
-nine hours earlier at different radii.
+For verification, as :func:`job_is_complete` is for resuming. Asking only whether a
+file exists is not enough: an earlier run's files would pass a run that wrote none.
 
-**An ABSENT manifest is not a contradiction** and returns ``None``. Every
-experiment processed before its stage learned to write one has no record at
-all, and failing all of them would be a reporting regression rather than a
-finding — the same back-compat discipline as the readers that still accept
-pre-suffix filenames. What this catches is a record that is *present and
-disagrees*: outputs it lists that are gone, a file count that moved, stage
-parameters that changed since. Those are contradictions no re-derived
-expectation can see, because the expectation is derived from the same config
-the outputs were supposed to follow.
+A contradiction is a recorded output that is gone, a file count that changed, or
+stage parameters that changed since.
 
-A stage may opt out of that allowance:
-``require_manifest`` makes an absent record the contradiction, and
-``require_params`` a record without a parameter fingerprint — for stages
-whose old outputs cannot say what they were computed with.
+An absent record is not a contradiction and returns ``None``, because experiments
+processed before a stage kept records have none. Two options make it stricter, for
+stages whose old outputs cannot say what they were computed with:
+
+* ``require_manifest``: an absent record is a contradiction;
+* ``require_params``: so is a record without a parameter fingerprint.
 
 **Args:**
 
 - `output_dir`: The job's output directory, where its record lives.
-- `inputs`: The job's current input files, compared with the recorded fingerprint (`fingerprint_inputs`: name, size and mtime) only when ``check_inputs`` is set, ignored otherwise; ``None`` is no inputs.
-- `params`: The settings the job's output depends on (`fingerprint_params`); ``None`` or empty skips the parameter check. A recorded fingerprint that differs is a contradiction; a record without one passes unless ``require_params`` is set.
+- `inputs`: The job's current input files, compared by name, size and mtime (`fingerprint_inputs`) only with ``check_inputs``. ``None`` is no inputs.
+- `params`: The settings the output depends on (`fingerprint_params`). ``None`` or empty skips the check. A record without a fingerprint passes unless ``require_params`` is set.
 - `suffixes`: Lower-case file-name endings that count as outputs in the whole-directory count (e.g. ``(".tif")``); ``None`` counts every file except the records and writer temps.
 - `check_inputs`: Also compare the recorded input fingerprint with ``inputs`` (an empty recorded one passes).
-- `owns_dir`: ``True`` when the job owns the whole directory (the file count must match too); ``False`` for a named subset (no count). Every recorded output must be present either way.
+- `owns_dir`: ``True`` when the job owns the directory, so the file count must match. ``False`` skips the count. Recorded outputs must be present either way.
 - `name`: The record's file name; default ``_job.json``, another name for a second writer in the same directory.
 - `require_params`: With ``params`` given, a record holding no parameter fingerprint is not complete, instead of being accepted as legacy.
 - `require_manifest`: Treat an absent record as a contradiction instead of returning ``None``.
@@ -437,4 +373,4 @@ that did not finish.
 - `params`: The settings the job's output depends on (`fingerprint_params`); ``None`` or empty records no parameter fingerprint.
 - `extra`: More keys merged into the record last (they can overwrite the standard ones).
 - `name`: The record's file name; default ``_job.json``, another name for a second writer in the same directory.
-- `stamp_code`: Also record the code that wrote the outputs (version, commit, dirty; `friendchip.stages.reports.code_stamp`), for a stage that keeps a split whose record matches: `friendchip status` names the splits another version wrote. Provenance only, outside every comparison.
+- `stamp_code`: Also record the code that wrote the outputs (`friendchip.stages.reports.code_stamp`), for a stage that keeps splits. Provenance only, never compared.

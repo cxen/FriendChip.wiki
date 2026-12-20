@@ -1,12 +1,12 @@
 # API: Runner helpers
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 The public names of `friendchip.runners._helpers`, by submodule. Each links to its full entry in the Developer reference, which also lists the underscore helpers.
 
 ## [`back_wall`](Dev-Helpers-back_wall)
 
-Where a chamber's back wall sits inside its crop.
+Where a chamber's walls sit inside its crop.
 
 | Name | Summary |
 |---|---|
@@ -30,7 +30,7 @@ Where a chamber's back wall sits inside its crop.
 
 ## [`cleanup`](Dev-Helpers-cleanup)
 
-Reap the directories an abnormally-killed run left behind, and macOS junk files.
+Remove what an abnormally killed run left behind, and macOS junk files.
 
 | Name | Summary |
 |---|---|
@@ -60,7 +60,7 @@ Adaptive hardware sizing for compute-heavy stages: GPU/RAM probing, the probe→
 
 ## [`dashboard`](Dev-Helpers-dashboard)
 
-Live terminal dashboard for ``run_jobs_parallel`` (Applet sync Feature 4).
+Live terminal dashboard for ``run_jobs_parallel``.
 
 | Name | Summary |
 |---|---|
@@ -73,7 +73,7 @@ Live terminal dashboard for ``run_jobs_parallel`` (Applet sync Feature 4).
 
 ## [`density`](Dev-Helpers-density)
 
-Partner and own-channel density around a cell — the ONE implementation.
+Partner and own-channel density around a cell: the one implementation.
 
 | Name | Summary |
 |---|---|
@@ -164,7 +164,7 @@ Division validation: is a recorded division a real one?
 
 ## [`factors`](Dev-Helpers-factors)
 
-Experiment factors — the generic per-position treatment axes.
+Experiment factors: the treatments a sample sheet gives each position.
 
 | Name | Summary |
 |---|---|
@@ -209,23 +209,23 @@ Experiment factors — the generic per-position treatment axes.
 | [`applicable_channel_jobs`](Dev-Helpers-factors#_helpersapplicable_channel_jobs) | Split positions × channels into jobs, not-acquired skips, and real losses. |
 | [`auxotroph_channel`](Dev-Helpers-factors#_helpersauxotroph_channel) | The partner channel of `prototroph_channel` — the auxotroph's — or None. |
 | [`axis_column`](Dev-Helpers-factors#_helpersaxis_column) | Column name for the grouping level in an emitted table. |
-| [`axis_from_factor_name`](Dev-Helpers-factors#_helpersaxis_from_factor_name) | Rebuild the grouping axis from a factor NAME alone. |
+| [`axis_from_factor_name`](Dev-Helpers-factors#_helpersaxis_from_factor_name) | Rebuild the grouping axis from a factor's name alone. |
 | [`axis_is_numeric`](Dev-Helpers-factors#_helpersaxis_is_numeric) | Is the `level` column a usable continuous (dose) axis? |
 | [`axis_label`](Dev-Helpers-factors#_helpersaxis_label) | X-axis label for the bound grouping factor. |
 | [`axis_slug`](Dev-Helpers-factors#_helpersaxis_slug) | Filename token for the grouping axis itself. |
 | [`axis_title_suffix`](Dev-Helpers-factors#_helpersaxis_title_suffix) | ``"Cm"`` or the factor's label — the trailing word in a "… vs X" title. |
 | [`axis_vs_phrase`](Dev-Helpers-factors#_helpersaxis_vs_phrase) | ``" vs <axis>"`` to append to a title, ``""`` when the run is POOLED. |
 | [`build_group_map`](Dev-Helpers-factors#_helpersbuild_group_map) | ``{position: value}`` for the bound ``group_by`` factor. |
-| [`cell_group_looks`](Dev-Helpers-factors#_helperscell_group_looks) | ``{group: {"label", "color"}}`` of an experiment whose plate mixes orientations; empty on every other, whose figures keep the channel's own look. |
-| [`cell_identity`](Dev-Helpers-factors#_helperscell_identity) | ``{position: {channel: {"strain", "culture", "role"}}}`` — THE identity door. |
+| [`cell_group_looks`](Dev-Helpers-factors#_helperscell_group_looks) | ``{group: {"label", "color"}}`` of an experiment whose plate mixes orientations. |
+| [`cell_identity`](Dev-Helpers-factors#_helperscell_identity) | ``{position: {channel: {"strain", "culture", "role"}}}`` from the sample sheet. |
 | [`cell_identity_record`](Dev-Helpers-factors#_helperscell_identity_record-1) | The `CELL_IDENTITY_RECORD` content, computed from the sheet now. |
 | [`cell_type_of`](Dev-Helpers-factors#_helperscell_type_of) | Each row's cell type, the group a STUDY pools by: a swapped member's mCherry prototroph pools with the usual members' GFP prototrophs, because both are the prototroph. |
 | [`cell_type_token`](Dev-Helpers-factors#_helperscell_type_token) | A cell type as it appears in a file name: ``Prototroph``, ``Auxotroph_1``, ``GFP_role_not_declared`` — readable, case kept, like the channel tokens it replaces (``tukey_GFP``). |
 | [`channel_groups`](Dev-Helpers-factors#_helperschannel_groups) | *channels* as the groups `experiment_cell_groups` left in *frame*: each channel itself, or — where it was split by cell type — its groups, in the channel's place. |
 | [`channel_naming_inputs`](Dev-Helpers-factors#_helperschannel_naming_inputs) | The `NamingInputs` for this experiment: the user's ``acquisition.channel_names``, every fluorophore the sample sheet's strain names spell (with its spectral family), and the channel folders an earlier export already wrote. |
 | [`channel_roles`](Dev-Helpers-factors#_helperschannel_roles) | ``{position: {channel: trophic role}}`` — the fluorophore&lt;->role binding, from the sheet and nothing else (identity assignment v2). |
-| [`channel_strains`](Dev-Helpers-factors#_helperschannel_strains) | ``{position: {channel: strain label}}`` — which ORGANISM is on which channel. |
-| [`colour_preset_for_roles`](Dev-Helpers-factors#_helperscolour_preset_for_roles) | Channel colour/label preset for one position's trophic roles. |
+| [`channel_strains`](Dev-Helpers-factors#_helperschannel_strains) | ``{position: {channel: strain label}}``: which strain is on which channel. |
+| [`colour_preset_for_roles`](Dev-Helpers-factors#_helperscolour_preset_for_roles) | Channel colour and label preset for one position's trophic roles. |
 | [`count_only_gate`](Dev-Helpers-factors#_helperscount_only_gate) | A gate that judges the COUNT alone: no declaration, no pairing. |
 | [`coupled_pairs_of`](Dev-Helpers-factors#_helperscoupled_pairs_of) | The coupled subset a :func:`sparse_channel_pairs` ``pairs`` carries (empty for any other set). |
 | [`coupled_partners`](Dev-Helpers-factors#_helperscoupled_partners) | The channels of ONE position that are a prototroph + auxotroph pair, or nothing: exactly one prototroph and at least one auxotroph, each by the SAMPLE SHEET's ``Culture`` (``cells`` is one position's ``{channel: role or {"role": ...}}``), never by the fluorophore. |
@@ -235,7 +235,7 @@ Experiment factors — the generic per-position treatment axes.
 | [`culture_roles`](Dev-Helpers-factors#_helpersculture_roles) | ``{position: trophic roles}`` from whichever culture column the sheet has. |
 | [`declared_channels`](Dev-Helpers-factors#_helpersdeclared_channels) | ``{position: fluorescence channels that hold a strain}``, from the sheet. |
 | [`declared_exclusion_details`](Dev-Helpers-factors#_helpersdeclared_exclusion_details) | ``{"Pos02": reason}`` for a stage's ``details["declared_excluded"]`` — the declaration, whether or not the stage's rows held that position. |
-| [`declared_exclusions`](Dev-Helpers-factors#_helpersdeclared_exclusions) | THE resolver for ``growth_analysis.excluded_positions``: ``{position number: reason}``. |
+| [`declared_exclusions`](Dev-Helpers-factors#_helpersdeclared_exclusions) | ``{position number: reason}`` from ``growth_analysis.excluded_positions``. |
 | [`declared_multi_strain`](Dev-Helpers-factors#_helpersdeclared_multi_strain) | Position numbers whose metadata declares MORE THAN ONE strain. |
 | [`declared_pair_mask`](Dev-Helpers-factors#_helpersdeclared_pair_mask) | Per row of ``frame``: is its position DECLARED excluded in ``pairs`` (held as ``(position, ANY_CHANNEL)``)? |
 | [`declared_positions`](Dev-Helpers-factors#_helpersdeclared_positions) | ``{"<acquisition/>PosNN": reason}`` for the rows of ``frame`` the gate's declaration excludes — what a study stage names (and footnotes) when the declaration comes from each row (``gate.excluded is None``). |
@@ -248,25 +248,25 @@ Experiment factors — the generic per-position treatment axes.
 | [`dose_splits`](Dev-Helpers-factors#_helpersdose_splits) | THE resolver for ``analysis.factors.dose_splits``: the split tokens the dose applies in, spelled as every analysis spells a split (``sanitize_split_label``: ``starvedDrug`` -> ``starveddrug``), sorted, de-duplicated. |
 | [`dose_unit`](Dev-Helpers-factors#_helpersdose_unit) | The bound dose axis's unit, for a label that states a dose itself (an MIC). |
 | [`dq_verdict_of`](Dev-Helpers-factors#_helpersdq_verdict_of) | One ``dq_trustworthy`` cell as the three-valued verdict: True, False, or None (the stage never ran, or the cell says nothing). |
-| [`drop_sparse_channels`](Dev-Helpers-factors#_helpersdrop_sparse_channels) | The ONE door for "may this position × channel enter a LEVEL statistic?". |
+| [`drop_sparse_channels`](Dev-Helpers-factors#_helpersdrop_sparse_channels) | Decide which rows may enter a level statistic. |
 | [`drop_untrustworthy_acquisitions`](Dev-Helpers-factors#_helpersdrop_untrustworthy_acquisitions) | The ONE door for "may this acquisition enter a STUDY statistic?" by its data_quality verdict, the warehouse's rule: a row whose verdict is False leaves, True and None (never ran) stay, and an aggregate without the column is an old table that passes silently. |
 | [`experiment_cell_group`](Dev-Helpers-factors#_helpersexperiment_cell_group) | One (position, channel)'s level-statistic group within an experiment: the channel, or ``<channel>-<cell type token>`` where the channel carries two cell types (`experiment_cell_groups`, the frame form). |
 | [`experiment_cell_groups`](Dev-Helpers-factors#_helpersexperiment_cell_groups) | *frame* with each row's ``channel`` replaced by its level-statistic GROUP within one experiment: (channel, cell type). |
 | [`experiment_colour_preset`](Dev-Helpers-factors#_helpersexperiment_colour_preset) | One preset for the whole experiment: every position's, which must agree. |
-| [`experiment_fluor_channels`](Dev-Helpers-factors#_helpersexperiment_fluor_channels) | The fluorescence channels this experiment actually holds a strain in. |
-| [`experiment_group`](Dev-Helpers-factors#_helpersexperiment_group) | The NAMED group an experiment belongs to, for cross-experiment views. |
+| [`experiment_fluor_channels`](Dev-Helpers-factors#_helpersexperiment_fluor_channels) | The fluorescence channels this experiment holds a strain in. |
+| [`experiment_group`](Dev-Helpers-factors#_helpersexperiment_group) | The named group an experiment belongs to, for views across experiments. |
 | [`factor_token`](Dev-Helpers-factors#_helpersfactor_token) | A filesystem-safe token for one level of a factor. |
 | [`find_level_column`](Dev-Helpers-factors#_helpersfind_level_column) | The column holding the grouping level, whatever it is called on disk. |
 | [`format_position`](Dev-Helpers-factors#_helpersformat_position) | ``2`` → ``"Pos02"``, ``10402`` → ``"Pos04-02"``: `io.names.position_name`. |
 | [`group_axis`](Dev-Helpers-factors#_helpersgroup_axis) | The bound ``group_by`` factor, or an empty axis when nothing is bound. |
-| [`group_map_or_pooled`](Dev-Helpers-factors#_helpersgroup_map_or_pooled) | ``(axis, {position: level})`` for a grouped OR a deliberately pooled run. |
+| [`group_map_or_pooled`](Dev-Helpers-factors#_helpersgroup_map_or_pooled) | ``(axis, {position: level})`` for a grouped or a deliberately pooled run. |
 | [`has_cell_identity`](Dev-Helpers-factors#_helpershas_cell_identity) | Does *frame* carry the per-row identity `friendchip aggregate` stamps? |
 | [`identity_rows`](Dev-Helpers-factors#_helpersidentity_rows) | One dict per (position, channel) in *record*: ``position`` (int), ``channel`` and every `IDENTITY_COLUMNS` entry. |
 | [`is_coculture`](Dev-Helpers-factors#_helpersis_coculture) | Does this position hold two strains? |
 | [`is_numeric_map`](Dev-Helpers-factors#_helpersis_numeric_map) | Can this group map be used as a dose axis (plotted, fitted, ordered)? |
 | [`left_out_items`](Dev-Helpers-factors#_helpersleft_out_items) | ``(("Pos02", "below 20 cells per frame"), ...)``: the chambers a split's verdict took out of the level statistics, for ``active_exclusions(gate, left_out_items(verdict, gate))``. |
 | [`level_coverage`](Dev-Helpers-factors#_helperslevel_coverage) | The ONE door for "does the sheet cover every position?". |
-| [`level_group_label`](Dev-Helpers-factors#_helperslevel_group_label) | The text a level is GROUPED by — and the tick that names that group. |
+| [`level_group_label`](Dev-Helpers-factors#_helperslevel_group_label) | The text a level is grouped by, and the tick that names that group. |
 | [`level_key`](Dev-Helpers-factors#_helperslevel_key) | Normalise one level for use as a DICT KEY (missing → None). |
 | [`level_label`](Dev-Helpers-factors#_helperslevel_label) | Human-readable label for one level of the grouping axis. |
 | [`level_text`](Dev-Helpers-factors#_helperslevel_text) | Display text for one level, named by the axis it is a level of. |
@@ -300,14 +300,14 @@ Experiment factors — the generic per-position treatment axes.
 | [`reporter_row_mask`](Dev-Helpers-factors#_helpersreporter_row_mask) | Per row of ``frame``: is its position's reporter readout declared out (:func:`reporter_exclusions`)? |
 | [`resolve_channel_scope`](Dev-Helpers-factors#_helpersresolve_channel_scope) | The ONE door for which channels apply at which position ([INV-11]). |
 | [`resolve_expt_config`](Dev-Helpers-factors#_helpersresolve_expt_config) | The experiment type for ``section``: stage key → global → metadata sheet. |
-| [`resolve_pooled_axis`](Dev-Helpers-factors#_helpersresolve_pooled_axis) | The grouping axis a POOLED, cross-experiment frame varies, and its column. |
+| [`resolve_pooled_axis`](Dev-Helpers-factors#_helpersresolve_pooled_axis) | The grouping axis of a frame pooled from several experiments, and its level column. |
 | [`resolve_pooled_dose`](Dev-Helpers-factors#_helpersresolve_pooled_dose) | The dose axis a pooled frame's members bind, from :data:`DOSE_FACTOR_COLUMN`. |
 | [`roles_of_identity_rows`](Dev-Helpers-factors#_helpersroles_of_identity_rows) | ``{position: {channel: role}}`` from :func:`identity_rows` (the warehouse's ``cell_identity`` rows, ``identity_role`` per position x channel). |
 | [`sample_sheet_is_legacy`](Dev-Helpers-factors#_helperssample_sheet_is_legacy) | Is this experiment's sample sheet the LEGACY schema? |
 | [`sensitivity_gate`](Dev-Helpers-factors#_helperssensitivity_gate) | ``gate`` with the sensitivity threshold: the SAME door, so the coupling comes with it by construction. |
 | [`sheet_channel_declaration`](Dev-Helpers-factors#_helperssheet_channel_declaration) | The sheet's per-position channel declaration, or empty when it cannot say. |
 | [`slug_for_factor_name`](Dev-Helpers-factors#_helpersslug_for_factor_name) | The filename token for a factor, from its NAME alone. |
-| [`sparse_channel_pairs`](Dev-Helpers-factors#_helperssparse_channel_pairs) | :func:`drop_sparse_channels` for a stage that pools LINEAGE tables per level (``growth_time_analysis``, ``growth_depth_analysis``). |
+| [`sparse_channel_pairs`](Dev-Helpers-factors#_helperssparse_channel_pairs) | :func:`drop_sparse_channels` for a stage that pools lineage tables per level. |
 | [`sparse_row_mask`](Dev-Helpers-factors#_helperssparse_row_mask) | Per row of ``frame``: does it belong to a sparse ``(position, channel)`` in ``pairs`` (:func:`sparse_channel_pairs`)? |
 | [`split_skipped_channels`](Dev-Helpers-factors#_helperssplit_skipped_channels) | ``(declared_absent, not_acquired)`` for the skips ``resolve_channel_scope`` returns. |
 | [`stamp_cell_identity`](Dev-Helpers-factors#_helpersstamp_cell_identity) | *frame* with `IDENTITY_COLUMNS` filled per row from *record*, joined on (position number, channel). |
@@ -363,7 +363,7 @@ Atomic on-disk I/O for runner outputs: JSON (re-exported from config.store), HDF
 | [`clock_record`](Dev-Helpers-io#_helpersclock_record) | The clock a stage's timed outputs were read on, by CONTENT, for its record. |
 | [`frame_index_inputs`](Dev-Helpers-io#_helpersframe_index_inputs) | Every file :func:`load_frame_index` may read for one ``h5_path``. |
 | [`growth_time_clock`](Dev-Helpers-io#_helpersgrowth_time_clock) | ``frame`` with ``hours`` and ``time_source`` per row. |
-| [`growth_time_files`](Dev-Helpers-io#_helpersgrowth_time_files) | ``(files, stale)``: the ``(split token or None, path)`` of every ``all_positions_*.csv`` `growth_time_analysis` wrote under one scope, ``<scope>/time_analysis/[<split>/]``, that the member's config still declares, and the folders left out. |
+| [`growth_time_files`](Dev-Helpers-io#_helpersgrowth_time_files) | ``(files, stale)``: one scope's time-course tables, and the folders left out. |
 | [`growth_time_tags`](Dev-Helpers-io#_helpersgrowth_time_tags) | ``frame`` (one ``all_positions_*.csv`` of `growth_time_analysis`) tagged with ``cell_group``, ``channel`` and ``metric`` from its filename, or ``None`` for a name carrying no known metric. |
 | [`has_track_rows`](Dev-Helpers-io#_helpershas_track_rows) | True if a track table holds at least one data row. |
 | [`label_stack_ids`](Dev-Helpers-io#_helperslabel_stack_ids) | The id each row of a post-gate table carries IN THE LABEL STACK's namespace. |
@@ -390,7 +390,7 @@ Atomic on-disk I/O for runner outputs: JSON (re-exported from config.store), HDF
 
 ## [`lineage_outputs`](Dev-Helpers-lineage_outputs)
 
-The one door to a split's lineage outputs: (position, channel, split) -> its files.
+Where a split's lineage outputs are: (position, channel, split) to its files.
 
 | Name | Summary |
 |---|---|
@@ -404,6 +404,7 @@ The one door to a split's lineage outputs: (position, channel, split) -> its fil
 | [`TRACK_STACK_H5_NAME`](Dev-Helpers-lineage_outputs#_helperstrack_stack_h5_name) | The label stack whose ``labels`` are relabelled to track ids, carrying the absolute-frame mapping as its ``frames`` dataset. |
 | [`blank_absent_links`](Dev-Helpers-lineage_outputs#_helpersblank_absent_links) | A lineage table whose links name only tracks it still has rows of, in place. |
 | [`channel_lineages`](Dev-Helpers-lineage_outputs#_helperschannel_lineages) | Every split's lineage outputs for one (position, channel), as handles. |
+| [`current_time_files`](Dev-Helpers-lineage_outputs#_helperscurrent_time_files) | ``(files, refused)``: the time-course files that still describe the tracking on disk, and ``{folder under source_dir: why}`` for the ones that do not. |
 | [`cut_split_rows`](Dev-Helpers-lineage_outputs#_helperscut_split_rows) | A whole-movie lineage table cut to one split's window, by rule P. |
 | [`lineage_files`](Dev-Helpers-lineage_outputs#_helperslineage_files) | The handle for a lineage directory a caller already holds. |
 | [`pooled_lineage_record`](Dev-Helpers-lineage_outputs#_helperspooled_lineage_record) | ``{path under source_dir: fingerprint}`` of the lineage tables a run pooled, for ``growth_scopes.json``'s `POOLED_LINEAGE_KEY`. |
@@ -433,6 +434,7 @@ Matplotlib plotting helpers: headless backend selection, the canonical FriendChi
 | [`CM_AXIS_LABEL`](Dev-Helpers-plotting#_helperscm_axis_label) |  |
 | [`CM_CONCENTRATION_UNIT`](Dev-Helpers-plotting#_helperscm_concentration_unit) |  |
 | [`GROWTH_RATE_UNIT`](Dev-Helpers-plotting#_helpersgrowth_rate_unit) |  |
+| [`LEGEND_WRAP_CHARS`](Dev-Helpers-plotting#_helperslegend_wrap_chars) | A legend line, in characters: a group's label wider than this is wrapped, so a legend stays a few inches wide whatever the group names. |
 | [`PLOT_DPI`](Dev-Helpers-plotting#_helpersplot_dpi) |  |
 | [`active_exclusions`](Dev-Helpers-plotting#_helpersactive_exclusions) | Declare the positions the figures saved inside the block leave out by the user's declaration: each such figure carries a foot caption naming them, with the reason where the line has room (every reason is in ``details``) — a level mean drawn without Pos02 reads exactly like one drawn with it. |
 | [`active_footnote`](Dev-Helpers-plotting#_helpersactive_footnote) | Add *text* to the foot caption of every figure saved inside the block, beside the scope and declared-exclusion lines (one door, so the lines never overprint). |
@@ -445,6 +447,7 @@ Matplotlib plotting helpers: headless backend selection, the canonical FriendChi
 | [`figure_is_uninformative`](Dev-Helpers-plotting#_helpersfigure_is_uninformative) | The reason a figure was stamped uninformative, or ``None`` (incl. |
 | [`fit_category_ticks`](Dev-Helpers-plotting#_helpersfit_category_ticks) | Keep long categorical tick labels legible instead of overlapping. |
 | [`frame_on_values`](Dev-Helpers-plotting#_helpersframe_on_values) | Frame ``ax`` on the values that are measurements, and say what falls outside. |
+| [`legend_beside_panels`](Dev-Helpers-plotting#_helperslegend_beside_panels) | Hang ``ax``'s legend outside the panels, at their right, its top on ``ax``'s top. |
 | [`level_colours`](Dev-Helpers-plotting#_helperslevel_colours) | One RGBA per level, by RANK along viridis (never by value: a colour ramp is not a dose axis, and a level may be text). |
 | [`metric_is_normalised`](Dev-Helpers-plotting#_helpersmetric_is_normalised) | Is this metric a baseline-normalised RATIO rather than a rate? |
 | [`metric_label`](Dev-Helpers-plotting#_helpersmetric_label) | Human-readable display label for a growth-trajectory metric column. |
@@ -454,11 +457,12 @@ Matplotlib plotting helpers: headless backend selection, the canonical FriendChi
 | [`scope_caption`](Dev-Helpers-plotting#_helpersscope_caption) | ``""`` for the whole chamber; in a few words, the cells an interface scope shows — per family, since the default ``interface_<R>um`` keeps one channel whole and a caption saying only "cells within R" would misdescribe it. |
 | [`set_active_axis`](Dev-Helpers-plotting#_helpersset_active_axis) | Declare the grouping axis for figures drawn from here on (this thread). |
 | [`wrap_footnote`](Dev-Helpers-plotting#_helperswrap_footnote) | *text* broken into lines that fit *fig*'s width at the foot caption's size, ready for `active_footnote` (the caption does not wrap a note itself). |
+| [`wrap_labels`](Dev-Helpers-plotting#_helperswrap_labels) | Each label wrapped to ``width`` characters, broken only at spaces: a long group name (a level of 166 characters) makes its legend or tick label taller, never the saved figure inches wider. |
 | [`wrap_level`](Dev-Helpers-plotting#_helperswrap_level) | Wrap a factor level, breaking at ``+`` component boundaries. |
 
 ## [`resume`](Dev-Helpers-resume)
 
-Per-job resume records, co-located with the outputs they describe.
+Records that decide whether a job's outputs can be kept ([INV-21]).
 
 | Name | Summary |
 |---|---|
@@ -469,12 +473,12 @@ Per-job resume records, co-located with the outputs they describe.
 | [`fingerprint_params`](Dev-Helpers-resume#_helpersfingerprint_params) | Stable hash of a stage's own config section. |
 | [`inputs_fingerprint_matches`](Dev-Helpers-resume#_helpersinputs_fingerprint_matches) | Does ``recorded`` still describe ``paths``? |
 | [`item_fingerprint`](Dev-Helpers-resume#_helpersitem_fingerprint) | The pair of hashes that decides whether ONE item in a shared directory is stale. |
-| [`item_is_complete`](Dev-Helpers-resume#_helpersitem_is_complete) | May this ONE output be skipped? |
-| [`job_is_complete`](Dev-Helpers-resume#_helpersjob_is_complete) | May this job be skipped? |
+| [`item_is_complete`](Dev-Helpers-resume#_helpersitem_is_complete) | Whether this one output may be skipped, where a directory holds many. |
+| [`job_is_complete`](Dev-Helpers-resume#_helpersjob_is_complete) | Whether this job may be skipped. |
 | [`job_manifest_path`](Dev-Helpers-resume#_helpersjob_manifest_path) | Where a stage's record for this directory lives. |
 | [`load_manifest_items`](Dev-Helpers-resume#_helpersload_manifest_items) | `items` of a movie resume manifest, or `{}` when absent/unreadable (= re-render). |
 | [`log_resume_decision`](Dev-Helpers-resume#_helperslog_resume_decision) | Say why, either way. |
-| [`manifest_contradicts_disk`](Dev-Helpers-resume#_helpersmanifest_contradicts_disk) | The reason this job's own record disagrees with what is on disk, else None. |
+| [`manifest_contradicts_disk`](Dev-Helpers-resume#_helpersmanifest_contradicts_disk) | Why this job's record disagrees with what is on disk, else None. |
 | [`read_job_manifest`](Dev-Helpers-resume#_helpersread_job_manifest) | The record a stage wrote for this directory, or None if there is none. |
 | [`write_job_manifest`](Dev-Helpers-resume#_helperswrite_job_manifest) | Record a completed job **beside its outputs**. |
 
@@ -567,13 +571,13 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`channel_colour`](Dev-Helpers-scope#_helperschannel_colour) | The colour ``channel`` (or cell type) is drawn in: the door's palette entry (`channel_color_map`, `channel_style`'s colours, a cell-type map), matched case-blind, else Phase's grey for Phase, else the channel's `fluorophore_colour`. |
 | [`channel_display_order`](Dev-Helpers-scope#_helperschannel_display_order) | *channels* in the order a figure lists them: by the cell type each one shows, never by channel name. |
 | [`channel_legend`](Dev-Helpers-scope#_helperschannel_legend) | A legend entry for ``channel``: the cell type its colour stands for ("Prototroph (GFP)"; "mCherry (role not declared)" without a binding), from the labels a `channel_color_map` palette carries. |
-| [`channel_pair`](Dev-Helpers-scope#_helperschannel_pair) | The two strain channels this stage's statistics are keyed on, IN ORDER. |
+| [`channel_pair`](Dev-Helpers-scope#_helperschannel_pair) | The two strain channels this stage's statistics are keyed on, in order. |
 | [`channel_style`](Dev-Helpers-scope#_helperschannel_style) | ``(label_of, colour_of)`` for a figure, keyed by LOWER-CASED channel name. |
 | [`condition_timeline`](Dev-Helpers-scope#_helperscondition_timeline) | The DISPLAY condition timeline: ``[(label, start frame), ...]`` as declared. |
 | [`config_choice`](Dev-Helpers-scope#_helpersconfig_choice) | The canonical value of the enumerated config key ``key``. |
 | [`config_switch`](Dev-Helpers-scope#_helpersconfig_switch) | The value of the true/false config key ``key``, or a refusal. |
-| [`configured_growth_channels`](Dev-Helpers-scope#_helpersconfigured_growth_channels) | `growth_channels` from the CONFIG alone, before the sample sheet narrows it. |
-| [`crop_stab_geometry_refusal`](Dev-Helpers-scope#_helperscrop_stab_geometry_refusal) | Check a position's crop/stab rectangles where a stage APPLIES them. |
+| [`configured_growth_channels`](Dev-Helpers-scope#_helpersconfigured_growth_channels) | `growth_channels` from the config alone, before the sample sheet narrows it. |
+| [`crop_stab_geometry_refusal`](Dev-Helpers-scope#_helperscrop_stab_geometry_refusal) | Check a position's crop and stabilisation rectangles where a stage applies them. |
 | [`declared_interval_min`](Dev-Helpers-scope#_helpersdeclared_interval_min) | ``<section>.time_between_images_min`` in minutes, or None when it is unset. |
 | [`depth_axis_label`](Dev-Helpers-scope#_helpersdepth_axis_label) | The one wording for a depth axis or column: zero is the true opening, and the offset that places it there assumes the nominal chamber depth. |
 | [`depth_offset_um`](Dev-Helpers-scope#_helpersdepth_offset_um) | How far the imaged opening edge sits inside the true chamber mouth (µm): ``chamber_depth_um − (crop_height_px − back_buffer_px) × pixel_size_um``, the crop measured from the chamber's back WALL, not its own closed edge. |
@@ -581,7 +585,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`display_position_list`](Dev-Helpers-scope#_helpersdisplay_position_list) | Position numbers shown for a reader, joined: ``"Pos01, Pos02-02"``. |
 | [`display_position_names`](Dev-Helpers-scope#_helpersdisplay_position_names) | ``text`` with each ``PosNNN`` name in it shown through ``labels``. |
 | [`display_position_number`](Dev-Helpers-scope#_helpersdisplay_position_number) | `position_name`, for a reader: ``10202`` → ``"Pos02-02"``. |
-| [`expand_roots`](Dev-Helpers-scope#_helpersexpand_roots) | Expand root globs (+ an optional registry file) into concrete directories. |
+| [`expand_roots`](Dev-Helpers-scope#_helpersexpand_roots) | Expand root globs, and an optional registry file, into directories. |
 | [`export_settings`](Dev-Helpers-scope#_helpersexport_settings) | ``(digitizer_bits, apply_contrast)``: the two settings bio2tiff turns a raw frame's counts into a TIFF's with, read once for the run and its preview. |
 | [`export_was_raw`](Dev-Helpers-scope#_helpersexport_was_raw) | Whether ``position``/``channel``'s TIFFs were exported WITHOUT the contrast stretch, by the export's own record. |
 | [`expression_column`](Dev-Helpers-scope#_helpersexpression_column) | The per-cell-frame column name of ``channel`` minus one background. |
@@ -599,13 +603,13 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`frame_interval_min`](Dev-Helpers-scope#_helpersframe_interval_min) | The nominal minutes between frames: ``growth_analysis.time_between_images_min``, or its default when unset (`declared_interval_min`, which refuses a bad value). |
 | [`frame_pair_stride`](Dev-Helpers-scope#_helpersframe_pair_stride) | The frame step one flow pair spans: the DOMINANT step of a frame list. |
 | [`frame_runs`](Dev-Helpers-scope#_helpersframe_runs) | Sorted frame numbers folded into inclusive ``[first, last]`` runs, the shape the export record and the identity records store frame sets in. |
-| [`growth_channels`](Dev-Helpers-scope#_helpersgrowth_channels) | The ONE door for "which channels does a growth analysis read tables under". |
-| [`growth_of_geometry`](Dev-Helpers-scope#_helpersgrowth_of_geometry) | THE reading of ``growth_of``'s geometry keys, for run, verify and figures. |
+| [`growth_channels`](Dev-Helpers-scope#_helpersgrowth_channels) | The channels whose tables a growth analysis reads. |
+| [`growth_of_geometry`](Dev-Helpers-scope#_helpersgrowth_of_geometry) | The one reading of ``growth_of``'s geometry keys, for run, verify and figures. |
 | [`identity_table`](Dev-Helpers-scope#_helpersidentity_table) | ``{channel: {label, partner_label, color}}`` for one chamber's cells. |
 | [`interface_scope_gaps`](Dev-Helpers-scope#_helpersinterface_scope_gaps) | What a stage's interface scopes lack because of how ``growth_analysis`` last ran, as one sentence per gap for its message; empty when nothing is missing. |
 | [`interface_thresholds`](Dev-Helpers-scope#_helpersinterface_thresholds) | ``{distance µm: cut}`` — ``partner_fraction_<R>um >= cut`` puts a cell-frame in ``interface_<R>um``. |
 | [`is_analysis_root`](Dev-Helpers-scope#_helpersis_analysis_root) | Is ``directory`` one experiment's analysis directory: named as one, holding growth_analysis's scope record, or holding a scope's growth table. |
-| [`kept_split_tokens`](Dev-Helpers-scope#_helperskept_split_tokens) | ``(tokens, root_kept)``: the split folders a reader takes one stage's per-split outputs from, and whether it takes the unsplit run's flat files; ``None`` when ``splits.split_ranges`` declares no split, so every folder is read. |
+| [`kept_split_tokens`](Dev-Helpers-scope#_helperskept_split_tokens) | The tokens of the split folders whose outputs a reader takes. |
 | [`logger`](Dev-Helpers-scope#_helperslogger) |  |
 | [`member_config`](Dev-Helpers-scope#_helpersmember_config) | A member experiment's own ``friendchip_config.json``, as stored. |
 | [`member_tiff_root`](Dev-Helpers-scope#_helpersmember_tiff_root) | A member experiment's TIFF root, as `_tiff_root` resolves it for that member. |
@@ -646,8 +650,8 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`source_position_number`](Dev-Helpers-scope#_helperssource_position_number) | `source_position` for a position number: a chamber's acquired number. |
 | [`split_left_uncut`](Dev-Helpers-scope#_helperssplit_left_uncut) | Whether ``growth_analysis.selected_splits`` leaves ``split`` out. |
 | [`split_range_for_token`](Dev-Helpers-scope#_helperssplit_range_for_token) | The configured ``(start, end)`` frames of one split token, or ``None``. |
-| [`stale_cut_refusal`](Dev-Helpers-scope#_helpersstale_cut_refusal) | Why a stage cannot read these splits' growth tables, or ``None``: every stale one named, a split's cut and, on a channel that is not cut, a fitted table. |
-| [`study_type_colours`](Dev-Helpers-scope#_helpersstudy_type_colours) | Cell type -> colour for a figure that pools several experiments. |
+| [`stale_cut_refusal`](Dev-Helpers-scope#_helpersstale_cut_refusal) | Why a stage cannot read these splits' growth tables, or ``None``. |
+| [`study_type_colours`](Dev-Helpers-scope#_helpersstudy_type_colours) | Cell type to colour, for a figure that pools several experiments. |
 | [`style_or_blank`](Dev-Helpers-scope#_helpersstyle_or_blank) | *expt_config* itself, or ``""`` when nothing resolved. |
 | [`table_position_selection`](Dev-Helpers-scope#_helperstable_position_selection) | `analysis_positions`' twin for a stage that reads a table's rows (a scope's ``growth_data.csv``) instead of the tracked tree: ``positions.selected`` (which ``--positions`` sets for one run) narrows the positions the table holds, and "narrowed" means a position of the TABLE is left out. |
 | [`test_frame_window`](Dev-Helpers-scope#_helperstest_frame_window) | The frames ``--test`` analyses **within one split**. |

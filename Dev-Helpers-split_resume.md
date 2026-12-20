@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.split_resume`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -107,7 +107,7 @@ compares with nothing, so every later change would pass unseen.
 - `inputs`: The files the split reads.
 - `params`: Everything else its outputs depend on, resolved.
 - `force`: ``--force`` and test runs: never a match.
-- `unmade_key`: The record key listing the outputs that raised when it was written; with any, the split is redone although its inputs match (the failure may have been the machine's). ``None`` asks nothing.
+- `unmade_key`: The record key that lists the outputs that raised. With any listed, the split is redone although its inputs match. ``None`` skips this check.
 - `unmade_phrase`: How the reason words that.
 
 ### `_helpers.split_view_params`

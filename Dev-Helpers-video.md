@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.video`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -97,35 +97,20 @@ def _encode_frames_to_mp4(
 ) -> bool
 ```
 
-Encode PNG frames in temp_dir to an MP4 via the shared encoder.
+Encode the PNG frames in ``temp_dir`` to an MP4 through `encode_pngs_to_mp4`.
 
-**Returns whether THIS attempt wrote the file**, which is not the same
-question as whether a file is there afterwards. `encode_pngs_to_mp4` writes
-atomically and so deliberately leaves a good previous movie in place when it
-fails — correct for the artifact, and a trap for the caller that then asks
-`out.is_file`, because a failed re-encode of a movie that already existed
-answers yes. The wrapper used to return `None` on BOTH paths, so no caller
-could tell the two apart: `single_track_movie` reported "Wrote single-track
-movie" at rc=0 over last week's file, and
-`growth_radius_movies` recorded the new fingerprint against the old movie —
-the half of a stale-movie defect that an existence check structurally cannot
-detect. Callers gate their success message and their resume record
-on this, never on existence alone.
+Returns whether this attempt wrote the file. That is not the same as whether a file
+is there: a failed encode leaves an earlier movie in place. Callers base their
+success message and their resume record on the return value, never on the file's
+existence.
 
-Was a pair of hand-built ffmpeg command lines (NVENC, then libx264) — the same
-job `movies` and `optical_flow` each solved differently. `_helpers/video.py` is
-now the one door: NVENC -> libx264 -> mp4v, each step degrading rather than
-failing. Frames are ordered by their numeric suffix here rather than handed to
-ffmpeg's image2 demuxer, which defaults to start_number 0 and stops at the first
-gap — a movie covering a mid-stack frame range used to come out empty.
+The frames are ordered here by the number at the end of their names. ffmpeg's own
+reader starts at 0 and stops at the first gap, so a movie of frames from the middle
+of a stack came out empty.
 
-**``gpu_encode`` must be threaded through, not defaulted.** Reaching the one
-door is not the same as using it: this function called it without the
-argument, so `movies.gpu_encode` reached nothing and three runners encoded on
-CPU whatever the config said — this one, plus `growth_radius_movies` and
-`single_track_movie`, which both import it. The parameter default stays
-``auto`` so the helper's own degradation ladder still applies, which is
-exactly why the omission was invisible: the movies came out, just slowly.
+Pass ``gpu_encode`` through from the config. Left at its default, ``auto``, the
+movie is still written, and the user's `movies.gpu_encode` is ignored without a
+message.
 
 ### `_helpers._gpu_encode_setting`
 
@@ -170,7 +155,7 @@ fails is not retried and returns False.
 
 **Args:**
 
-- `png_paths`: The frames in movie order. The first sets the movie's size (an unreadable first frame, or an empty list, gives False); a later frame of another size is resized, and an unreadable later frame fails the encode (False, nothing published, no CPU retry): a movie that lost a frame is not written.
+- `png_paths`: The frames in movie order. Later ones are resized to the first. An unreadable frame, or an empty list, gives False.
 - `output_path`: The ``.mp4`` to publish; its directory is created.
 - `fps`: Frames per second.
 - `quality`: The 0-100 quality knob (`quality_to_cq`).
@@ -261,4 +246,4 @@ and fall back to CPU (degrade, never hard-fail). ``cpu`` → force software.
 
 **Args:**
 
-- `mode`: ``movies.gpu_encode``: ``"auto"``, ``"gpu"`` or ``"cpu"`` (case-insensitive); blank is ``"auto"``, and any other value acts as ``"auto"``. Read it with `_gpu_encode_setting`, which reports an unrecognised value before it reaches here.
+- `mode`: ``movies.gpu_encode``: ``"auto"``, ``"gpu"`` or ``"cpu"``, in any case. Anything else acts as ``"auto"``; `_gpu_encode_setting` reports an unknown value.

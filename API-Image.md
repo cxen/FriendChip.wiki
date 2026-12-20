@@ -1,6 +1,6 @@
 # API: Image
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.image.channels`](#friendchipimagechannels)
 - [`friendchip.image.contrast`](#friendchipimagecontrast)
@@ -47,7 +47,7 @@ Return channel names for the current scene of a BioImage-like object.
 
 **Args:**
 
-- `img`: An open reader with a ``channel_names`` attribute or method (a list, or a per-scene mapping keyed by the current scene). An unreadable shape gives ``[]``, never an error.
+- `img`: An open reader with a ``channel_names`` attribute or method (a list, or a mapping by scene). A form that cannot be read gives ``[]``.
 
 ### `image.channels.normalize_channel_names`
 
@@ -63,7 +63,7 @@ Produce stable output channel labels from acquisition metadata.
 **Args:**
 
 - `raw_names`: The raw channel names from the acquisition file, in order.
-- `keywords`: ``{canonical label: [keyword, …]}`` to match each raw name against (the best-scoring label wins; a tie or no match keeps a sanitised raw name); ``None`` uses ``CHANNEL_KEYWORDS``. A raw name matching a canonical label already used also keeps its sanitised raw name; only a repeated sanitised name gets a ``_2``-style suffix.
+- `keywords`: ``{canonical label: [keyword, …]}``; the best-scoring label wins. A tie, no match or a label already used keeps the sanitised raw name. ``None`` uses ``CHANNEL_KEYWORDS``.
 
 ### `image.channels.FLUOROPHORE_FAMILIES`
 
@@ -501,7 +501,7 @@ Convert 8/12/16-bit source image data to uint16.
 **Args:**
 
 - `image`: The raw pixel array; not mutated.
-- `source_bits`: The digitizer depth as a string: ``"8"`` or ``"12"`` is scaled up to the full 16-bit range (saturating, never wrapping); ``"16"`` or any other value is cast to uint16 unscaled.
+- `source_bits`: The digitizer depth as a string. ``"8"`` and ``"12"`` are scaled up to the 16-bit range; ``"16"`` or any other value is cast unscaled.
 
 ### `image.contrast.scale_contrast_f`
 

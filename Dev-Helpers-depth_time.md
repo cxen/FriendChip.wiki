@@ -1,36 +1,26 @@
 # Developer reference: `_helpers.depth_time`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
 Depth x time binning: a value's median per (frame, depth bin), and its group median.
 
-Depth is the distance from the chamber's one exit, and a value can vary along it
-and, after a medium switch, over time. A depth x time map shows both at once. The binning lives
-here, not in a runner, because two stages read it: ``growth_depth_analysis`` draws
-the maps, and ``data_quality``'s steady-state detector judges
-steadiness on the same depth profile rather than on a chamber-wide mean, which
-hides a deep zone reorganising while the mouth holds still.
+Depth is the distance from the chamber's one exit (``scope._opening_depth_um``). Two
+stages read this binning: ``growth_depth_analysis`` draws the maps, and
+``data_quality`` judges the steady state on the same profile.
 
-Bins are anchored at depth 0 like the depth profiles (bin b covers [b*w, (b+1)*w),
-a depth on an edge goes to the bin above), so a bin is the same slice of the
-chamber in every position and can be pooled. Depth itself comes from the caller,
-through the one depth door (``scope._opening_depth_um``).
+Bins are anchored at depth 0: bin b covers [b*w, (b+1)*w). A bin is therefore the same
+slice of the chamber in every position and can be pooled. A position's bin needs
+``MIN_CELLS_PER_BIN`` measured cell-frames, and a group's median needs two positions, or
+the group's only one. The tables keep the counts.
 
-A bin is drawn only where it rests on data: a position's bin needs
-``MIN_CELLS_PER_BIN`` measured cell-frames, and a group's median needs at least
-two positions (or the group's only one). The counts are kept in the tables.
+Also here:
 
-The edges summarise a panel per frame by where it changes: the depth
-where growth falls to half its mouth-band rate (`growth_edge_depth`), the depth of
-a reporter's maximum (`reporter_peak_depth`), and, per split, their median over
-the frames a steady-state record calls steady (`steady_state_depth`).
-
-A reporter's brightness is what a cell holds; `promoter_activity` turns it into
-what the cell makes, dc/dt + λc along each track, a per-cell-frame
-value the maps bin like any other. Its along-track derivative is
-`along_track_rate`, which ``single_cell_analysis`` also reads.
+* `growth_edge_depth`, `reporter_peak_depth` and `steady_state_depth`: where a panel
+  changes, per frame or per split;
+* `promoter_activity`: what a cell makes of a reporter, dc/dt + λc;
+* `along_track_rate`: the derivative along a track.
 
 ### `_helpers.ACTIVITY_NOTE`
 
@@ -220,20 +210,21 @@ def along_track_rate(df: Any, values: Any, *, hours: Any) -> Any
 
 Per row: d(value)/dt along the row's own track, on the rows' own times.
 
-The one along-track differencer: `promoter_activity` takes dc/dt from it,
-and ``single_cell_analysis`` the rate of change of each cell's total
-fluorescence. Rows sharing a ``trackID`` (and a
-``segment_index`` when the table has one, so a jump-gate segment is never
-differenced into the next) are taken in frame order and split into runs
-wherever the frame number steps by anything but one. A division starts a new
-``trackID``, so it is never differenced across. Inside a run the difference
-is centred, ``(v[i+1] − v[i−1]) / (t[i+1] − t[i−1])``; at a run's first or
-last row it is one-sided (forward, backward). A row is NaN when its run has
-one row, when a value or time the difference uses is NaN, when the time step
-is not positive, or when ``segment_index`` is negative (a jump-gate fragment
-too short to fit, which keeps its source id).
+`promoter_activity` takes dc/dt from it, and ``single_cell_analysis`` the rate of
+change of each cell's total fluorescence.
 
-Returns a float numpy array as long as *df*, in *df*'s row order.
+Rows that share a ``trackID`` (and a ``segment_index``, when the table has one) are
+taken in frame order. They are split into runs wherever the frame number steps by
+anything but one. A division starts a new ``trackID``, so no difference crosses it.
+
+Inside a run the difference is centred, ``(v[i+1] − v[i−1]) / (t[i+1] − t[i−1])``.
+At a run's first and last row it is one-sided.
+
+A row is NaN when its run has one row, when a value or time it uses is NaN, when the
+time step is not positive, or when ``segment_index`` is negative (a fragment too
+short to fit).
+
+Returns a float numpy array in *df*'s row order.
 
 **Args:**
 
@@ -313,8 +304,8 @@ and titled ``PosNN``. ``rows`` hold ``frame``, ``depth_bin_center_um`` and
 - `groups`: ``{position number: level}``.
 - `pooled`: The experiment is not grouped: a panel per position.
 - `channel`: The channel (or cell group) the view is of.
-- `axis`: The bound grouping axis (a `GroupAxis`, or ``None`` when unbound), which names a grouped panel's level. Its key is also where data_quality records the panel's steady intervals, so every reader passes the same axis.
-- `labels`: ``{chamber number: shown name}`` (`chamber_labels`): a pooled panel's TITLE names a chamber ``PosNN-kk``; its key stays ``PosNN``, which data_quality's record is keyed by. `None` titles it ``PosNN``.
+- `axis`: The bound grouping axis (a `GroupAxis` or ``None``), which names a grouped panel's level. data_quality's steady intervals are keyed by it.
+- `labels`: ``{chamber number: shown name}`` (`chamber_labels`), used in a pooled panel's title only. Its key stays ``PosNN``, as in data_quality's record. `None` titles it ``PosNN``.
 
 ### `_helpers.group_depth_time_median`
 
@@ -359,22 +350,22 @@ def growth_edge_depth(rows: Any) -> Any
 
 Per frame: the depth where growth falls to half the mouth-band rate.
 
-Read on one panel's rows (one position, or a group median): the populated
-bins of each frame in depth order. The *mouth band* is the populated bins
-whose centre lies within `MOUTH_BAND_UM` of the shallowest populated one, and
-its rate the median of their values. The edge is the first populated bin at
-or below `EDGE_HALF_FRACTION` of that rate whose next populated bin is too
-(or which is the deepest), so a single noisy bin never makes an edge; its
-depth is interpolated linearly between that bin's centre and the populated
-bin before it, or is the bin's centre when none is before it. A frame whose
-growth never falls that far is `EDGE_CENSORED` with a NaN depth: deeper
-than measured, which the deepest populated depth beside it bounds.
+Read on one panel's rows, in depth order over the populated bins. The *mouth band*
+is the bins whose centre lies within `MOUTH_BAND_UM` of the shallowest one, and its
+rate is the median of their values.
+
+The edge is the first bin at or below `EDGE_HALF_FRACTION` of that rate whose next
+populated bin is too, or which is the deepest. One noisy bin therefore makes no
+edge. Its depth is interpolated linearly between that bin's centre and the bin
+before it.
+
+A frame whose growth never falls that far is `EDGE_CENSORED` with a NaN depth: the
+edge is deeper than ``deepest_bin_um``.
 
 Returns a pandas DataFrame, one row per frame: ``frame``, ``edge_depth_um``,
-``edge_status`` (`EDGE_FOUND`, `EDGE_CENSORED`, `EDGE_NO_MOUTH`,
-`EDGE_NO_GROWTH`, `EDGE_NO_DATA`), ``mouth_band_rate``,
-``mouth_band_start_um`` and ``mouth_band_end_um`` (the band's first and last
-bin centres), ``n_mouth_bins`` and ``deepest_bin_um``.
+``edge_status`` (`EDGE_FOUND`, `EDGE_CENSORED`, `EDGE_NO_MOUTH`, `EDGE_NO_GROWTH`,
+`EDGE_NO_DATA`), ``mouth_band_rate``, ``mouth_band_start_um``,
+``mouth_band_end_um``, ``n_mouth_bins`` and ``deepest_bin_um``.
 
 **Args:**
 
@@ -479,32 +470,23 @@ def promoter_activity(
 
 Per cell-frame: dc/dt + λc, one reporter's promoter activity per unit volume.
 
-A cell's mean brightness ``c`` is a concentration: growth dilutes it at the
-growth rate λ, so ``dc/dt = p − λc`` for a production rate ``p`` per unit
-volume, and ``p = dc/dt + λc``. ``c`` is the reporter's mean minus each
-background (`expression_columns`, each side by side); λ is the row's own
-per-window growth rate (``growth_column``, ln units per hour). No
-bleed-through correction, and no maturation delay, is applied.
+A cell's mean brightness ``c`` is a concentration, which growth dilutes at the rate
+λ: ``dc/dt = p − λc``, so the production rate is ``p = dc/dt + λc``. ``c`` is the
+reporter's mean minus each background (`expression_columns`). λ is the row's own
+per-window growth rate (``growth_column``). No correction for bleed-through or
+maturation delay is applied.
 
-dc/dt is taken along each track (`along_track_rate`): rows sharing a ``trackID`` (and a
-``segment_index`` when the table has one, so a jump-gate segment is never
-differenced into the next) in frame order, split into runs wherever the
-frame number steps by anything but one. A division starts a new ``trackID``,
-so it is never differenced across. Inside a run the difference is centred,
-``(c[i+1] − c[i−1]) / (t[i+1] − t[i−1])`` on the rows' own times; at a run's
-first or last row it is one-sided (forward, backward). A row is NaN when its
-run has one row, when its ``c``, its λ or a time is NaN, when a neighbour the
-difference uses has a NaN ``c``, or when ``segment_index`` is negative (a
-jump-gate fragment too short to fit, which keeps its source id). A
-sliding-window rate is blank near each end of a track, so activity is too.
+dc/dt is taken along each track (`along_track_rate`, which gives the rules for gaps
+and track ends). A row is NaN where that is NaN, or where its ``c`` or λ is. A
+sliding-window rate is blank near each end of a track, so the activity is too.
 
-Returns a pandas DataFrame indexed like *df* (its row order kept) with the
-columns `map_activity_values` names, one per `REPORTER_BACKGROUNDS` entry
-(``activity_<channel>_minus_gap``, ...), in counts per hour.
+Returns a pandas DataFrame indexed like *df*, with the columns `map_activity_values`
+names, one per `REPORTER_BACKGROUNDS` entry (``activity_<channel>_minus_gap``, ...),
+in counts per hour.
 
 **Args:**
 
-- `df`: A lineage per-cell table (a pandas DataFrame) with ``trackID``, ``frame``, the growth column and the reporter's columns (`reporter_columns`); ``segment_index`` is used when present. Not modified. A missing column raises `KeyError`.
+- `df`: A lineage per-cell table with ``trackID``, ``frame``, the growth column and the `reporter_columns`; ``segment_index`` is used when present. Not modified. A missing column raises `KeyError`.
 - `channel`: The reporter channel's name.
 - `hours`: Each row's acquisition time in hours (array-like, as long as *df*); differences of it are the time steps, so its origin does not matter.
 - `growth_column`: The growth-rate column, in ln units per hour.

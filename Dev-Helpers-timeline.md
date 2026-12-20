@@ -1,47 +1,29 @@
 # Developer reference: `_helpers.timeline`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
 Where a timelapse's medium switched, and where each stretch of it is steady.
 
-Two advisory measurements ``data_quality`` makes over the whole movie, for an
-experiment whose switch frames are unknown or whose user does not know the system
-fluctuates. Neither writes the config: they report, and
-the user declares.
+``data_quality`` measures both over the whole movie. They are
+advisory: they never write the config, and the thresholds are constants here, written
+into the verdict.
 
-**Medium switches** leave two traces. A *disturbance* is a frame where most
-positions jump at once in a signal that should change smoothly: median cell area
-(a focus or pressure jump when a syringe is swapped) or a background level (the
-new medium). A *growth change* is a step in the chamber's elongation rate, the
-cells' answer. A disturbance followed within ``SWITCH_RESPONSE_H`` by a growth
-change is the strongest candidate; each is also reported alone.
+**Medium switches.** A *disturbance* is a frame where most positions jump at once in
+cell area or background. A *growth change* is a step in the elongation rate. A
+disturbance followed by a growth change within ``SWITCH_RESPONSE_H`` is the strongest
+candidate.
 
-**Steady state** is judged on the DEPTH PROFILE, never on a chamber-wide mean: a
-deep zone can reorganise while the chamber mean holds still, and a slow drift of
-the mean can hide a profile that has settled (both seen on a real experiment). A stretch of frames is steady when the smoothed profile of (nearly)
-every frame in it lies within the tolerance of the stretch's own median profile
-(root mean square over the depth bins; the 90th percentile of the frames must
-pass), and it lasts at least ``STEADY_MIN_H``. Comparing each frame with the
-whole stretch, not with the frame an hour later, is what catches a slow drift:
-a profile moving a little every hour passes an hour-by-hour test for the whole
-movie. Stretches are grown greedily from the start of each segment. What lies
-between them is named: *settling* after a switch, *transition* between two
-steady stretches, *drifting* up to the end, a *disturbance* when a short break
-holds one.
+**Steady state** is judged on the depth profile, because a chamber mean can hold still
+while a deep zone changes. A stretch is steady when nearly every frame's smoothed
+profile lies within the tolerance of the stretch's median profile, for at least
+``STEADY_MIN_H``.
 
-**At each declared switch**, the growth of every cell is set beside that of the
-cells followed across it (`switch_cohort`): where they differ, part of
-the pooled change is in which cells were there. Numbers only, no verdict.
+**At each declared switch**, `switch_cohort` compares every cell with those followed
+across it.
 
-**Growth windows that hold a shared disturbance**: growth_analysis
-labels them through `find_shared_disturbances`, the same search over the same
-tables, and data_quality counts the labels. Nothing is dropped: a label, a share
-and a rate computed without those windows stand beside the headline rate.
-
-Every threshold is a constant here and is written into the verdict beside the
-result, so a reader can judge the rule; none is a config key.
+`find_shared_disturbances` also labels the growth windows that hold a disturbance.
 
 ### `_helpers.NOT_ASSESSED`
 
@@ -159,8 +141,9 @@ def draw_switch_figure(
 Cell size (median ln area) and elongation rate per position (thin) and over
 positions (black), and each background level minus its own median when the
 tables carry any; a line at each declared switch (black, dashed), shared
-disturbance (orange) and growth change (purple). Returns False when there is
-nothing to draw.
+disturbance (orange) and growth change (purple). Time runs in hours, with the
+frames the foot names counted along the top. Returns False when there is nothing
+to draw.
 
 **Args:**
 
@@ -260,7 +243,7 @@ or None for the whole movie's table, reason); they are judged over the rest.
 - `config`: The experiment config.
 - `source_dir`: The experiment's source directory (a Path).
 - `positions`: ``(position number, Tracking/PosNN dir)`` for every position to read: all selected positions, not a QC sample, so the panels are the maps' panels.
-- `split_order`: The split tokens tracking wrote, in order. On a channel tracked over the whole movie each is the split's cut, for the depth bins; the switch search reads the movie's table (`MOVIE_SIGNALS`).
+- `split_order`: The split tokens tracking wrote, in order. On a whole-movie channel each is a cut, for the depth bins only.
 
 ### `_helpers.movie_split_order`
 

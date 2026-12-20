@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.imaging`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -240,22 +240,17 @@ def _find_sample_image_in_tiff_root(tiff_root: Path, pos_name: str) -> Path | No
 def _geometry_params(config: Mapping[str, Any] | None, pos_name: str) -> dict[str, Any]
 ```
 
-The crop/stabilisation identity the outputs were produced under.
+The crop and stabilisation the outputs were produced under, for their record.
 
-Denoising APPLIES the crop ROI and the stabilisation shifts to every frame it
-writes, so the geometry is as much a content-affecting parameter as the
-wavelet level — but the record used to carry the method alone.
-Halving `cropping_rect` and not re-running left every path, count and
-fingerprint check passing over images in the old coordinate system, and
-`segmentation` consumes a denoised channel as ALREADY transformed
-(`apply_transform=False`), so the next stage cannot repair it.
+Denoising applies the crop and the stabilisation shifts to every frame it writes,
+and `segmentation` reads a denoised channel as already transformed
+(`apply_transform=False`). A moved crop therefore has to make the denoised images
+out of date, as another wavelet level does.
 
-Both values are read from the config, never computed: the verifier must not
-call `_load_stab_shifts`, which is the compute-capable door and would run an
-ECC recompute from a read-only check. The stabilisation RECT is what a user
-edits, and the shifts are derived from it, so it is the identity that answers
-"was this produced under the current geometry?" without forcing the
-per-frame input fingerprint on as a side effect.
+Both values are read from the config and never computed. A verifier calls this, and
+`_load_stab_shifts` could start an ECC pass from a check that must only read. The
+shifts are derived from the stabilisation rectangle, so the rectangle identifies
+them.
 
 ### `_helpers._load_image`
 
@@ -364,25 +359,19 @@ def _read_stab_shifts_cached(
 
 Read the stabilisation sidecar. Never runs ECC, never writes.
 
-Sidecar: ``tiff_root / pos_name / "meta" / "stabilisation_shifts.json"``.
-It is accepted only while it still describes the inputs it was computed
-from: the configured ``stabilization_rect``, the Phase frame numbers, and
-the Phase input fingerprint (see ``_phase_listing``). The rect used to be the
-only check, so a re-export from frames 1-100 to 200-300 left the old shifts
-in place — ``_remove_stale_bio2tiff_files`` replaces the TIFFs and leaves the
-sidecar — and every caller then read them as the NEW frames'.
+Sidecar: ``tiff_root / pos_name / "meta" / "stabilisation_shifts.json"``. It is
+accepted only while it still describes the inputs it was computed from: the
+configured ``stabilization_rect``, the Phase frame numbers and the Phase input
+fingerprint (``_phase_listing``). A re-export of other frames leaves the sidecar in
+place, so the rectangle alone is not enough.
 
-A sidecar written before either key is **not** thrown away: discarding one
-costs a full ECC pass per position on every experiment already on disk. It
-is validated as far as it can be — a legacy record's shifts were computed
-over the sorted Phase listing, so that listing names them while it still has
-the same length — and returned with ``restamp=True`` so a compute-capable
-caller can record the missing keys. The blind spot that leaves is a legacy
-record whose replacement listing happens to have the same LENGTH, the one
-case no absent key can rule out; it closes the first time a caller restamps.
+A sidecar written before the last two were recorded is kept, because a new ECC pass
+takes long. It is accepted while the Phase listing still has the same length, and
+returned with ``restamp=True``, so a caller that can compute records the missing
+keys. Until then, a replaced listing of the same length goes unnoticed.
 
-Returns ``(None, reason)`` when the cache cannot be used at all, including
-when the position has no ``stabilization_rect``.
+Returns ``(None, reason)`` when the cache cannot be used, also when the position has
+no ``stabilization_rect``.
 
 ### `_helpers._shift_for_frame`
 
@@ -396,24 +385,21 @@ def _shift_for_frame(
 ) -> tuple[float, float]
 ```
 
-Resolve the (tx, ty) stabilisation shift for one frame.
+The (tx, ty) stabilisation shift for one frame.
 
-When ``shifts`` is a :class:`StabShifts` (what ``_load_stab_shifts`` returns
-for a numbered Phase listing) the shift is looked up by ABSOLUTE frame
-number and ``first_frame_number`` is ignored — so a gap in the Phase listing
-or a target channel whose first frame differs from Phase's cannot shift the
-lookup. A frame Phase does not have has no shift: it is written unstabilised,
-with a warning when ``warn_context`` is given.
+A :class:`StabShifts` (what ``_load_stab_shifts`` returns for a numbered Phase
+listing) is looked up by absolute frame number, and ``first_frame_number`` is
+ignored. A gap in the Phase listing, or a channel that starts on another frame,
+therefore does not move the lookup.
 
-A plain list is the legacy **positional** form (an unnumbered listing, or an
-in-memory list), indexed ``frame_number - first_frame_number`` — *not*
-``frame_number - 1``, which mis-registers every frame of a range that does
-not start at 1. ``first_frame_number`` must then come from the
-**unfiltered** sorted listing so index 0 still lines up with ``shifts[0]``.
+A plain list is positional, indexed by ``frame_number - first_frame_number``. Take
+``first_frame_number`` from the unfiltered sorted listing, so that index 0 lines up
+with ``shifts[0]``.
 
-Returns ``(0.0, 0.0)`` when there is no shift list or the frame has no
-entry. Callers with legitimately partial coverage pass ``warn_context=None``
-to stay quiet (segmentation silently falls back to no shift).
+Returns ``(0.0, 0.0)`` when there is no shift list or the frame has no entry. The
+frame is then written unstabilised. With ``warn_context``, a frame missing from a
+list is warned about; an absent or empty list is not. A caller whose coverage is
+meant to be partial passes ``warn_context=None``.
 
 ### `_helpers._stab_shifts_from_config`
 
@@ -560,20 +546,19 @@ def denoising_param_refusal(method: str, params: Mapping[str, Any]) -> str | Non
 
 Why the denoising stage cannot use ``params`` for ``method``, or ``None``.
 
-The one rule for a usable denoising parameter: the stage
-refuses the run with it before reading a frame, `_denoise_image` refuses
-the frame, and the webapp's save refuses the value, so a value hand-edited
-into the config is held to what a value saved from the page is. Each of the
-method's own parameters (a missing one at its default) is read as
-`_denoise_image` reads it: a whole number through ``int``, a number
-through ``float``. Refused: a value that does not read as one, a NaN or
-infinite number, and a value under its floor in `_DENOISING_PARAM_FLOORS`.
-A whole-number parameter (the wavelet ``strength``, NL-means' patch size
-and distance) with a fraction is refused too: ``int`` truncated a 5.7 to
-5 while the output directory was named for 5.7; a 5.0 is 5.
-A switch (a parameter whose default is ``True`` or ``False``, as NL-means'
-``fast_mode``) must be a JSON ``true`` or ``false``: ``bool`` read the
-string ``"false"`` as on, so a string, a number or a null is refused. A key the method does not use is not looked at.
+The stage, `_denoise_image` and the webapp's save all use this rule, so a value
+edited into the config by hand is held to what the page accepts.
+Refused:
+
+* a value that does not read as a number, or is NaN or infinite;
+* a value under its floor in `_DENOISING_PARAM_FLOORS`;
+* a fraction where a whole number is needed (the wavelet ``strength``, NL-means'
+  patch size and distance): 5.7 is refused, 5.0 is 5;
+* anything but a JSON ``true`` or ``false`` for a switch, such as NL-means'
+  ``fast_mode``.
+
+A missing parameter takes its default. A key that the method does not use is not
+checked.
 
 **Args:**
 

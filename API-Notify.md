@@ -1,12 +1,12 @@
 # API: Notify
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.notify`](#friendchipnotify)
 
 ## `friendchip.notify`
 
-Pipeline notifications — one door, one contract, several backends.
+Pipeline notifications, through one function and several backends.
 
 ### `notify.BACKENDS`
 
@@ -147,32 +147,21 @@ a login. Both callers of the reasons read this to say so instead of
 def ensure_experiment_topic(config: Mapping[str, Any]) -> int | str | None
 ```
 
-Pre-create (and cache) the per-experiment thread at a calm moment.
+Create (and remember) the experiment's thread before the heavy work starts.
 
-Call this at the *start* of a stage, before the heavy compute, so the first
-stage notification doesn't have to create the thread right as the stage
-finishes — when the box is saturated and a create request can time out,
-silently dropping the experiment into the channel root. Once the sidecar is
-cached, ``notify_stage_result`` reuses it with no network call.
+Call it at the start of a stage. At the end the computer can be so busy that a
+request to create the thread times out, and the message would go to the channel
+itself. Once the thread's id is stored, ``notify_stage_result`` uses it without a
+network call.
 
-With several backends selected, EVERY one is pre-created — each keeps its own
-sidecar, so they do not collide — and the first id is returned for the
-callers that want a single value. The id is an ``int`` under Telegram, a
-snowflake ``str`` under Discord and a root ``Message-ID`` under email;
-callers treat it as opaque.
+With several backends every one gets its thread, and the first id is returned. Its
+type depends on the backend, so callers only pass it on.
 
-Never raises — a failure here just leaves the lazy create path to retry at
-notify time, so a flaky pre-create never blocks a stage.
+Never raises. After a failure, the thread is created when the first message is sent.
 
-**Silent inside a SLURM array task**, for the same reason
-``notify_stage_result`` is: ``slurm.py`` launches one registry stage call per
-array task, and this runs unconditionally before ``runner.run``. On a run that
-starts directly at an array stage, every task finds the sidecar missing and
-every task creates a thread — the duplicate-thread outcome the once-per-
-experiment contract exists to prevent, and suppressing the per-task *result*
-notification did not touch it. The reporter job
-(``summarise_array_job``) is a single process, and its ``notify_stage_result``
-creates the thread lazily, so nothing is lost by not pre-creating here.
+Does nothing inside a SLURM array task. Each task would otherwise find no stored id
+and create a thread of its own. The job that reports the array
+(``summarise_array_job``) creates it.
 
 **Args:**
 

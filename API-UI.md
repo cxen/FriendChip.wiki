@@ -1,6 +1,6 @@
 # API: UI
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.ui.console`](#friendchipuiconsole)
 
@@ -124,7 +124,7 @@ TIFFs) shows ``—`` rather than a pass/fail mark.
 
 **Args:**
 
-- `verdict`: The ``verdict`` from the data_quality stage's result details: either the per-layer blocks (``invariants``, ``parity``, ``parity_l2b``, ``tracking``) or, as the stage returns it, ``trustworthy`` plus a ``per_split`` pass/fail map, with the ``splits_without_result`` and ``{split: {job: reason}}`` ``jobs_without_result`` that make it REVIEW NEEDED.
+- `verdict`: The ``verdict`` in the stage's result details: the blocks per layer, or ``trustworthy`` with the ``per_split`` map and the splits and jobs without a result.
 
 ### `ui.console.open_file_log`
 

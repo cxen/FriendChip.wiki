@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.divisions`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -106,26 +106,23 @@ def division_refusal(pooled: pd.DataFrame) -> pd.DataFrame
 
 Decide, per (channel, level), whether the division metrics may be read.
 
-The chosen design (validate here, never in tracking): refuse them,
-with a stated reason, where validation removes
-far more recorded divisions than at the reference level of the same channel
-(the caller passes one split at a time, so "same split" holds by
-construction). Adds ``reference_level``, ``reference_keep_fraction``,
-``division_metrics_status`` (``ok`` / ``refused`` / ``unassessed`` /
-``unvalidated``) and ``division_status_reason``. Thresholds and their
-justification: ``_DIV_KEEP_RELATIVE_MIN`` / ``_DIV_KEEP_FLOOR``.
+They are refused, with a reason, where validation removes far more recorded
+divisions than at the same channel's reference level. The caller passes
+one split at a time. The thresholds are ``_DIV_KEEP_RELATIVE_MIN`` and
+``_DIV_KEEP_FLOOR``.
 
-**The reference.** Level 0 of a NUMERIC axis — the untreated control, as in
-the filamentation threshold. An axis with no level 0 (categorical, or numeric
-without a zero) names no control, so the level of this channel that keeps the
-LARGEST fraction stands in for it: the refusal then asks "does validation
-remove far more here than at this channel's cleanest level?". A single level
-(an ungrouped run) is judged on the floor alone. The basis is stated in the
-reason, never assumed.
+Adds ``reference_level``, ``reference_keep_fraction``, ``division_metrics_status``
+(``ok`` / ``refused`` / ``unassessed`` / ``unvalidated``) and
+``division_status_reason``.
+
+**The reference** is level 0 of a numeric axis. An axis with no level 0
+(categorical, or numeric without a zero) names no control, so the channel's level
+that keeps the largest fraction is used. A single level, as in an ungrouped run, is
+judged on the floor alone. The reason states which was used.
 
 **Args:**
 
-- `pooled`: One split's pooled table, one row per (channel, level), with ``channel``, ``level``, ``n_divisions`` (NaN when no division could be observed), ``n_divisions_checked``, ``n_divisions_unvalidated`` and ``division_keep_fraction``. Returned as a copy with the four columns added.
+- `pooled`: One split's table, one row per (channel, level), with the division counts and ``division_keep_fraction``; ``n_divisions`` is NaN when unobservable. Returned as a copy.
 
 ### `_helpers.division_validation_counts`
 
@@ -181,7 +178,7 @@ counted. Does not touch the verdicts: it is a separate read of the same table.
 
 **Args:**
 
-- `raw`: One lineage table (``track_output_strack_updated.csv``) as read, with every jump-gate segment; needs ``frame``, ``area`` and the ``trackID_d1`` / ``trackID_d2`` daughter columns. Without them, or empty, the answer is an empty set.
+- `raw`: One lineage table as read, with every jump-gate segment. Needs ``frame``, ``area``, ``trackID_d1`` and ``trackID_d2``; without them, or empty, the answer is an empty set.
 
 ### `_helpers.validate_divisions`
 
@@ -205,7 +202,7 @@ caller marks every division ``unvalidated``.
 
 **Args:**
 
-- `raw`: One lineage table (``track_output_strack_updated.csv``) as read, with every jump-gate segment; needs ``frame``, ``area`` and the ``trackID_d1`` / ``trackID_d2`` daughter columns. Also ``labelID`` and the four ``edges_*`` bounding-box columns.
+- `raw`: One lineage table as read, with every jump-gate segment. Needs ``frame``, ``area``, ``labelID``, ``trackID_d1``, ``trackID_d2`` and the four ``edges_*`` columns.
 - `lineage_dir`: The table's ``lineage/`` directory, holding ``segmentations_strack.h5`` (the label stack) and the frame index that maps absolute frames to its planes, or its `SplitLineage`.
 
 On a split cut out of a whole-movie stack only the planes up

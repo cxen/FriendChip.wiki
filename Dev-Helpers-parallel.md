@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.parallel`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -36,30 +36,20 @@ _VALID_BACKENDS = {'native', 'thread', 'process', 'serial'}
 def _child_thread_env(n: int) -> Generator[None, None, None]
 ```
 
-Hold the thread-cap env vars at ``n`` while worker processes are spawned.
+Hold the thread-cap environment variables at ``n`` while worker processes are
+spawned.
 
-``_cap_worker_cpu_threads`` sets these vars *inside* the worker, which is too
-late for the one library that matters most: a spawned child unpickles ``fn``,
-that import chain pulls in ``friendchip`` and therefore **numpy**, and OpenBLAS
-reads ``OPENBLAS_NUM_THREADS`` when it loads. By the time the worker body runs,
-its BLAS pool already exists at ``cpu_count`` threads and the env var it then
-sets is inert.
+``_cap_worker_cpu_threads`` sets the same variables inside the worker, which is too
+late for OpenBLAS. A spawned child imports ``friendchip``, and with it numpy, before
+the worker's code runs, and OpenBLAS reads ``OPENBLAS_NUM_THREADS`` when it loads.
+Its pool would then have one thread per core in every worker, which made a batch of
+matrix products eight times slower on a 24-core machine ([INV-19]).
 
-Measured 2026-08-20 on this 24-core box, one 1400x1400 matmul:
+A spawned child inherits the parent's environment, so the variables are set here
+around the spawn and restored afterwards.
 
-    no cap                       14 ms   406 GFLOPS
-    env set BEFORE interpreter   25 ms   216 GFLOPS   <- capped, as intended
-    env set AFTER numpy import   13 ms   407 GFLOPS   <- NOT capped
-
-So [INV-19] was pinning torch/cv2/numba and silently missing BLAS, and 8 workers
-each ran a 24-thread BLAS pool: 192 threads on 24 cores. End to end, 48 BLAS
-jobs at cap 8 took **5.2 s** unpinned against **0.62 s** pinned — the
-oversubscription cost 8x, and on a shared box it is other people's cores too.
-
-A spawned child inherits the parent's environment, so setting the vars HERE —
-around the spawn, restored afterwards — is what makes the cap bind. The
-worker-side call stays: it still catches torch/cv2/numba, and it is the only
-lever on the GPU path where the worker sizes itself.
+The call inside the worker stays. It caps torch, OpenCV and numba, and it is the
+only cap on the GPU path, where the worker sizes itself.
 
 ### `_helpers._describe_exit`
 
@@ -145,48 +135,31 @@ def run_jobs_parallel(
 
 Run ``fn`` over ``jobs`` in parallel; return ``(results, failures)``.
 
-``results`` is the list of successful return values **in job order** —
-not completion order, which is what it used to be and what made three
-analysis stages irreproducible run to run (see :func:`_in_job_order`).
-``failures`` is a list of ``(job, exception)`` tuples, ordered the same way.
-See the module-section comment above for backend semantics and the
-purity/picklability contract.
+``results`` holds the successful return values in job order (:func:`_in_job_order`).
+``failures`` holds ``(job, exception)`` tuples in the same order. The comment at the
+top of this section describes the backends and what ``fn`` must satisfy.
 
-``ram_per_job_bytes`` opts a stage into RAM-adaptive concurrency (the host-RAM
-analogue of the GPU ``_auto_gpu_jobs`` path): the effective concurrency is
-sized to ``available_RAM × compute.ram_headroom_frac ÷ ram_per_job_bytes``,
-which tightens ``cap``. This is how a CPU-path stage scales to the box instead
-of a fixed worker count; ``None`` keeps the legacy ``cap`` sizing.
+``ram_per_job_bytes`` sizes the concurrency to the free RAM:
+``available_RAM × compute.ram_headroom_frac ÷ ram_per_job_bytes``, never above
+``cap``. Without it, only ``cap`` and the allocation's cores limit the workers.
 
-``cap`` is the concurrency: the number of worker processes/threads. Every
-backend honours it, and it is the ONLY admission lever — there is no separate
-scheduler to re-derive it from a memory or CPU request.
+``num_gpus`` declares that the jobs run on the GPU. The worker then applies its own
+caps (``_apply_worker_caps``, [INV-14], [INV-17]).
 
-``num_gpus`` no longer requests a resource from a scheduler; it declares that
-this dispatch runs on the GPU, so the worker owns its own caps
-(``_apply_worker_caps``, [INV-14]/[INV-17]) and the CPU-path pinning below
-stands aside.
-
-``accumulate_results=False`` discards return values instead of retaining them on
-the driver — for a caller that binds ``_, failures = …`` or collects through
-``on_result``.
-
-``result_failure`` is for a job that RETURNS its failure rather than raising
-(bio2tiff's position: one bad channel must not re-run the whole position): given
-a result, it answers a message when that result is a failure, and the dashboard
-marks the job failed with it instead of done. Cosmetic only — the result is
-still a result, and the caller still owns what it means.
+``result_failure`` is for a job that returns its failure and does not raise it, as
+bio2tiff does for a position with one bad channel. It changes the dashboard only:
+the result is still in ``results``.
 
 **Args:**
 
 - `jobs`: The work items, one call of ``fn`` each; each must pickle for the multi-process backends. Empty returns ``([], [])`` at once.
-- `fn`: The job callable, ``fn(job) -> result``; module-level (or a ``functools.partial`` of one) so it pickles, and idempotent, since a job whose worker died is run again.
-- `config`: The experiment config; the ``compute`` section is read (``backend``, ``max_retries``, ``retry_backoff_s``, ``ram_headroom_frac``, ``ram_reserve_gb``, ``max_cpus``, ``max_ram_gb``). ``None`` or a missing key takes this function's own fallback, not ``default_config``'s: in particular no RAM reserve (0 GB, where the config default is 8).
-- `num_gpus`: Non-zero declares a GPU dispatch: the worker applies its own caps (``_apply_worker_caps``) and the driver's per-job CPU pinning wrap is skipped; the spawn-time thread env vars (cores divided by workers) still apply on ``native`` and ``process``.
+- `fn`: The job callable, ``fn(job) -> result``. It must be module-level (or a ``functools.partial`` of one) and idempotent: a job whose worker died runs again.
+- `config`: The experiment config; its ``compute`` section is read. ``None`` or a missing key takes this function's fallback, not ``default_config``'s: for example, no RAM reserve.
+- `num_gpus`: Non-zero declares a GPU dispatch: the worker applies its own caps. The thread variables set at the spawn still apply.
 - `ram_per_job_bytes`: The estimated peak host RAM of one job, in bytes; sizes concurrency to the free RAM. ``None`` or ``<= 0`` sizes by ``cap`` alone.
-- `max_retries`: How many times a job whose worker died is re-run before it counts as failed (on ``process``, how many times a broken pool is retried before the remaining jobs run one per pool); ``None`` reads ``compute.max_retries`` (default 1).
+- `max_retries`: How often a job whose worker died runs again; on ``process``, how often a broken pool is retried. ``None`` reads ``compute.max_retries``.
 - `backend`: ``"native"`` (default), ``"process"``, ``"thread"`` or ``"serial"``; ``None`` or blank falls back to the ``FRIENDCHIP_PARALLEL_BACKEND`` environment variable, then ``compute.backend``. An unknown value warns and runs ``"native"``.
-- `cap`: The most workers to run at once, always clamped to the cores the allocation allows; ``None`` is 4, or the RAM-derived count when ``ram_per_job_bytes`` is given and free RAM can be probed.
+- `cap`: The most workers at once, clamped to the allocation's cores. ``None`` is 4, or the RAM-derived count when ``ram_per_job_bytes`` is given.
 - `on_result`: ``on_result(job, result)``, called on the driver's main thread as each job succeeds.
 - `progress_callback`: Receives the dispatcher's progress lines; never shipped into workers.
 - `dashboard_title`: The live dashboard's heading; ``None`` is ``"<n> job(s)"``.

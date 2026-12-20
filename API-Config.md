@@ -1,6 +1,6 @@
 # API: Config
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.config.adapters`](#friendchipconfigadapters)
 - [`friendchip.config.roi_import`](#friendchipconfigroi_import)
@@ -139,7 +139,7 @@ came from no file, so it resolves against the cwd.
 
 ## `friendchip.config.roi_import`
 
-Read crop/stabilisation rectangles out of a file another tool wrote.
+Read crop and stabilisation rectangles out of a file another tool wrote.
 
 ### `config.roi_import.normalise_position_name`
 
@@ -151,7 +151,7 @@ def normalise_position_name(name: object) -> str | None
 
 **Args:**
 
-- `name`: A position key as another tool spelled it: a string (case-insensitive ``pos``/``position`` prefix optional) or a positive int. Zero, a negative number, a bool or anything else gives ``None``.
+- `name`: A position key as another tool spelled it: a string, with or without a ``pos``/``position`` prefix, or a positive int. Otherwise ``None``.
 
 ### `config.roi_import.rect_outside_frame`
 
@@ -235,7 +235,7 @@ reason*, never dropped silently.
 
 **Args:**
 
-- `path`: The JSON file to read (``~`` is expanded): a FriendChip config, a legacy ``crop_stab_config.json`` or an Applet ``config.json``, told apart by their keys. Nothing is written.
+- `path`: The JSON file to read (``~`` is expanded), in any of the three forms, told apart by their keys. Nothing is written.
 
 ## `friendchip.config.schema`
 
@@ -345,7 +345,7 @@ The settings a stage needs before it can run, the global ones first.
 
 **Args:**
 
-- `stage_name`: A registered stage name, as spelled in the stage registry, never a hyphenated spelling; a stage with no requirements of its own gets the global ones only.
+- `stage_name`: A registered stage name, never a hyphenated spelling. A stage with no requirements of its own gets the global ones.
 
 ### `config.schema.config_value`
 
@@ -581,7 +581,7 @@ to a config not yet migrated, so a CLI stage and a migrated file agree.
 
 **Args:**
 
-- `config`: An experiment config; ``schema_version`` (absent or unreadable = 0), ``growth_radius_analysis.interface_threshold`` (else the older ``growth_radius_movies.partner_fraction_threshold``) and ``growth_radius_analysis.distances_microns`` (µm) are read. The returned map is keyed by the distance spelled with ``:g``.
+- `config`: An experiment config, read for ``schema_version``, the stored threshold (or its older key) and ``growth_radius_analysis.distances_microns``. The map's keys are distances spelled with ``:g``.
 
 ### `config.store.LEGACY_ROLE_VALUES`
 
@@ -626,7 +626,7 @@ made.
 
 **Args:**
 
-- `config`: An experiment config, MUTATED in place: every path :func:`legacy_value_paths` would report is rewritten. Unlike the role and scalar rows, the interface-threshold and peak-correlation rewrites change what the stored value means (the resolvers already apply the same rule to an unmigrated config).
+- `config`: An experiment config, changed in place at every path :func:`legacy_value_paths` would report. The interface-threshold and peak-correlation rewrites change what the value means.
 
 ### `config.store.superseded_key_paths`
 
@@ -646,25 +646,22 @@ def superseded_key_paths(config: Mapping[str, Any]) -> list[str]
 def carry_legacy_values(config: dict[str, Any]) -> list[str]
 ```
 
-Fill each successor key from its legacy spelling, in place, WITHOUT deleting.
+Fill each successor key from its legacy spelling, in place, without deleting.
 
-The carrying half of :func:`prune_superseded_keys`, split out because it must
-run **before** ``default_config`` is merged underneath a stored config while
-the deleting half must not. Both halves ask "is the successor absent?", and a
-back-fill answers that question with a default -- so a legacy-only value
-(``interaction_model.lambda_min_microns: 7`` with no
-``screening_length_min_um``; both derivation toggles off with no
-``identity_rule``) read as "the user already set the new key", and the old one
-was then dropped as redundant. Converting first is what keeps the user's
-intent distinguishable from a default.
+Run this before ``default_config`` is merged under a stored config. After the
+merge, the successor key holds a default, so the user's legacy value would look
+redundant and be dropped by :func:`prune_superseded_keys`.
 
-Non-destructive on purpose: the legacy key stays, so ``superseded_key_paths``
-still reports it and the webapp's staleness banner still offers a migration.
-Returns the successor paths written.
+``acquisition.channel_names`` and ``channels.selected`` may be completed too, with
+``bio2tiff.unnamed_raw_channels`` and ``detected_channels`` updated. A legacy
+``configs`` list is merged into the distances list and emptied.
+
+The legacy key stays, so ``superseded_key_paths`` still reports it and the webapp
+still offers a migration. Returns the successor paths written.
 
 **Args:**
 
-- `config`: An experiment config as stored, MUTATED in place: successor keys are filled, ``acquisition.channel_names`` and ``channels.selected`` may be completed (with ``bio2tiff.unnamed_raw_channels`` / ``detected_channels`` updated), and a legacy ``configs`` list is emptied once merged. A renamed key's successor is written when absent or ``null``; a converted key's successor, and ``identity_rule``, only when the key is absent altogether. A legacy ``configs`` list merges into an existing distances list.
+- `config`: An experiment config as stored, changed in place. A renamed key's successor is filled when absent or ``null``, a converted key's only when absent.
 
 ### `config.store.prune_superseded_keys`
 
@@ -744,7 +741,7 @@ THE rule for a relative directory in a config, shared by
 **Args:**
 
 - `raw`: A directory value as a config spells it (absolute, ``~``-prefixed or relative such as ``"."``).
-- `config_path`: The config FILE the value was read from (or will be written to); a relative ``raw`` is joined to this file's directory, never to the cwd.
+- `config_path`: The config file the value was read from or will be written to. A relative ``raw`` is joined to its directory, never to the cwd.
 
 ### `config.store.with_file_spellings`
 
@@ -809,7 +806,7 @@ resolves it against the process cwd (see :func:`anchor_path`).
 
 **Args:**
 
-- `path`: The config file to read (``~`` expanded), normally ``<source_directory>/friendchip_config.json``. A file that cannot be read, is not JSON, or is not a JSON object raises :class:`UnreadableConfigError` (a ``ValueError``).
+- `path`: The config file (``~`` expanded). One that cannot be read or is not a JSON object raises :class:`UnreadableConfigError` (a ``ValueError``).
 - `create_default`: When the file is absent, return ``default_config`` for its directory instead of ``{}``. Nothing is written either way.
 
 ### `config.store.load_stage_config`
@@ -829,7 +826,7 @@ read only the current key: an unmigrated config still runs with its values.
 
 **Args:**
 
-- `path`: The experiment's ``friendchip_config.json``, read through :func:`load_config` (so a relative directory is anchored at the file). The file is never rewritten; the legacy carry, the schema-11 peak correlation floor and the schema-12 pixel size are applied in memory.
+- `path`: The experiment's ``friendchip_config.json``, read through :func:`load_config`. The file is never rewritten: older keys and values are converted in memory.
 
 ### `config.store.order_like_schema`
 
@@ -839,25 +836,20 @@ def order_like_schema(data: Any, schema: Any = _UNSET) -> Any
 
 Return ``data`` with its keys in ``default_config`` order.
 
-``default_config`` already returns a deliberate, meaningful order — identity
-(``schema_version`` / ``experiment``), then acquisition, then every stage in the
-order it RUNS, then infrastructure. ``json.dumps(..., sort_keys=True)`` threw that
-away, so a saved config came back with 35 alphabetised top-level sections and the
-four or five keys a human actually reads scattered among ~30 runner blocks — the
-user's "top level information gets lost after other runners add their parts".
+That order is meant to be read: identity (``schema_version``, ``experiment``), then
+acquisition, then every stage in the order it runs, then infrastructure.
+Alphabetical order would scatter the few keys a person reads among the stages'
+sections.
 
-Keys absent from the schema are appended **sorted**, not in insertion order. That
-matters: ``sort_keys`` was there to make the on-disk bytes a FUNCTION of the
-content, so a diff shows only real changes. Schema order keeps that property (it
-is a fixed order, just a better one); insertion order would not, since it varies
-by code path. Free-form maps (``splits.split_ranges``, position tables,
-``notifications.telegram_topics``) have no schema counterpart and so keep exactly
-today's alphabetical order.
+Keys that the schema does not have are appended sorted, not in insertion order. The
+bytes on disk then depend only on the content, and a diff shows only real changes.
+Maps with free names (``splits.split_ranges``, position tables) are therefore
+alphabetical.
 
 **Args:**
 
 - `data`: The config (or any sub-value) to reorder; lists keep their order and only their elements are recursed into. Not mutated.
-- `schema`: The template whose key order to follow at this level; omitted = ``default_config``. ``None`` or a non-mapping orders every key alphabetically (used for list elements and free-form maps).
+- `schema`: The template whose key order to follow; omitted, ``default_config``. ``None`` or a non-mapping orders every key alphabetically.
 
 ### `config.store.config_json_text`
 
@@ -874,7 +866,7 @@ is the one moment a user actually reads it.
 
 **Args:**
 
-- `config`: The experiment config to serialise (indent 2); not mutated. Keys are written as given, so a caller that wants the file's relative spellings passes it through :func:`with_file_spellings` first.
+- `config`: The experiment config to serialise; not mutated. To keep the file's relative spellings, pass it through :func:`with_file_spellings` first.
 
 ### `config.store.save_json_atomic`
 
@@ -1007,31 +999,24 @@ def migrate_config(
 ) -> tuple[list[str], list[str], list[str], Path | None, str]
 ```
 
-Bring an older experiment's config + pipeline script up to date.
+Bring an older experiment's config and pipeline script up to date.
 
-A config written by an older FriendChip simply lacks the keys added since —
-``load_config`` returns the raw JSON, so runners fall back to their own inline
-defaults, which can drift from ``default_config`` and which the webapp cannot
-show a control for. This fills every missing key with its current default while
-preserving *every* existing value (defaults are merged *underneath* the config,
-so a user's setting always wins), then refreshes ``run_pipeline.sh``.
+A config written by an older FriendChip lacks the keys added since. This fills each
+one with its current default and keeps every existing value, then refreshes
+``run_pipeline.sh``.
 
-Returns ``(added_key_paths, removed_key_paths, rewritten_value_paths,
-script_path_written_or_None, prior_script_state)``, where the last is the
-``config_health`` ``script`` value from *before* the migration, so a caller can
-say whether the script was created, refreshed, or replaced-with-a-backup.
-Adding nothing and returning None means the experiment was already current.
+It also removes keys that a rename replaced, and rewrites values whose meaning
+changed with the schema. The three kinds of change are reported separately.
 
-Removals are keys superseded by a RENAME, which the ``missing_keys`` diff cannot
-see because an obsolete key is present, not absent; rewrites are role VALUES
-superseded by a meaning change (schema v3), which neither diff can see because
-the key is neither missing nor obsolete. All three are reported separately
-because calling a deletion an "added key" — or a rewrite a deletion — is exactly
-the sort of status record this repo keeps banning.
+Returns a tuple: the added, removed and rewritten key paths, the script path written
+(or None), and the script's prior state. The last is the ``config_health``
+``script`` value from before the migration, so a caller can say whether the script
+was created, refreshed, or replaced with a backup. No added, removed or rewritten
+key, and None, mean that the experiment was already current.
 
 **Args:**
 
-- `config_path`: The experiment's ``friendchip_config.json``; the migrated config is saved back to that same file (so the [INV-02] location rule applies), the previous one kept as ``friendchip_config.json.old`` when any key or value changes, and ``run_pipeline.sh`` is regenerated beside it. An empty or absent config raises ``ValueError``.
+- `config_path`: The experiment's ``friendchip_config.json``, saved in place ([INV-02]). The old file is kept as ``.json.old`` when a value changes. An empty or absent one raises ``ValueError``.
 
 ### `config.store.config_path_for_source`
 
@@ -1052,36 +1037,29 @@ def generate_pipeline_script(
 ) -> Path | None
 ```
 
-Write run_pipeline.sh next to the config, refreshing a stale one in place.
+Write ``run_pipeline.sh`` next to the config, refreshing an out-of-date one in
+place.
 
-The script contains all pipeline stage commands prefilled with the config
-path and pixi manifest, ready to run once configuration is complete.
+The script holds every stage's command, filled in with the config path and the pixi
+manifest.
 
-An existing script is *regenerated* when FriendChip itself wrote it (its
-recorded body digest still matches what's on disk) and the current template
-would produce something different — otherwise adding a stage to the pipeline
-would never reach experiments configured before the change, which is how
-``data_quality`` came to be missing from every pre-2026-07-25 experiment.
+A script FriendChip wrote (the digest it records matches its text) is regenerated
+when the current template differs, so a stage added to the pipeline reaches existing
+experiments.
 
-A script that has been hand-edited (digest mismatch), or generated before
-digests existed (no digest at all), is treated as user-owned:
+A script edited by hand, or one that records no digest, belongs to the user:
 
-* ``replace_edited=False`` (the default, used on the automatic path when the
-  webapp opens an experiment) leaves it completely alone and returns None.
-  A user edits the script (its manual steps are commented commands to run
-  by hand), so silently replacing an edited one during a routine open would
-  discard those edits without the user having requested anything.
-* ``replace_edited=True`` (``friendchip migrate``, i.e. the user explicitly
-  asked) moves it aside to ``run_pipeline.sh.old`` and writes the current
-  version at the canonical name, so ``./run_pipeline.sh`` keeps working
-  unchanged and the previous version stays available to diff against.
+* ``replace_edited=False`` (the default, used when the webapp opens an experiment)
+  leaves it as it is and returns None.
+* ``replace_edited=True`` (``friendchip migrate``) moves it to
+  ``run_pipeline.sh.old`` and writes the current version under the usual name.
 
 Returns the path written, or None when nothing was written.
 
 **Args:**
 
 - `config_path`: The experiment's ``friendchip_config.json``; the script is written into the same directory and names this path in its commands.
-- `pixi_manifest`: The ``pixi.toml`` the commands pass to ``--manifest-path``; ``None`` looks it up (``PIXI_PROJECT_MANIFEST``, else the nearest one above this package) and writes a placeholder if none is found.
+- `pixi_manifest`: The ``pixi.toml`` the commands use. ``None`` looks it up (``PIXI_PROJECT_MANIFEST``, else the nearest above this package) and writes a placeholder if none is found.
 - `replace_edited`: Replace a hand-edited or undigested script, keeping it as ``run_pipeline.sh.old`` (see above); ``False`` leaves such a script alone.
 
 ## `friendchip.config.template`
@@ -1195,7 +1173,7 @@ and :func:`friendchip.inspect.read_frame_timestamps`.
 **Args:**
 
 - `source_dir`: The new experiment's directory (``~`` expanded, resolved); it must exist, and the config is written into it and nowhere else.
-- `template_path`: An existing experiment's ``friendchip_config.json`` whose transferable keys seed the new one; ``None`` starts from the built-in defaults. A named template that is missing or empty is refused.
+- `template_path`: An existing experiment's ``friendchip_config.json`` to start from; ``None`` uses the built-in defaults. A named template that is missing or empty is refused.
 - `discover`: The Scan probe, config in, ``{"patch", "reference", "errors"}`` out; ``None`` uses bio2tiff's ``discover_bio2tiff_inputs``.
 - `pixel_sizes`: Reads per-channel pixel sizes from the reference raw file; ``None`` uses ``read_physical_pixel_sizes_per_channel``.
-- `timestamps`: Reads the reference raw file's frame timestamps; ``None`` uses ``read_frame_timestamps``. A step in the recorded interval keeps the template's or default interval instead of the file's.
+- `timestamps`: Reads the raw file's frame timestamps; ``None`` uses ``read_frame_timestamps``. When the interval changes within the file, the template's interval is kept.

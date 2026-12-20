@@ -1,6 +1,6 @@
 # API: Webapp
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.webapp.blueprints`](#friendchipwebappblueprints)
 - [`friendchip.webapp.blueprints.bio2tiff`](#friendchipwebappblueprintsbio2tiff)
@@ -17,6 +17,7 @@
 - [`friendchip.webapp.server`](#friendchipwebappserver)
 - [`friendchip.webapp.settings_patches`](#friendchipwebappsettings_patches)
 - [`friendchip.webapp.staging`](#friendchipwebappstaging)
+- [`friendchip.webapp.tiff_import`](#friendchipwebapptiff_import)
 - [`friendchip.webapp.tracking_view`](#friendchipwebapptracking_view)
 
 ## `friendchip.webapp.blueprints`
@@ -127,6 +128,24 @@ def api_bio2tiff_run() -> ResponseReturnValue
 ```
 
 *No docstring.*
+
+### `webapp.blueprints.bio2tiff.api_bio2tiff_import_preview`
+
+```python
+@bp.route('/api/bio2tiff/import/preview', methods=['POST'])
+def api_bio2tiff_import_preview() -> ResponseReturnValue
+```
+
+Map the form's folder of TIFFs and answer the mapping; nothing is written.
+
+### `webapp.blueprints.bio2tiff.api_bio2tiff_import`
+
+```python
+@bp.route('/api/bio2tiff/import', methods=['POST'])
+def api_bio2tiff_import() -> ResponseReturnValue
+```
+
+Import the mapping that was previewed and start the export.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_apply_defaults`
 
@@ -774,7 +793,7 @@ def api_tracking_frame_png() -> ResponseReturnValue
 
 ## `friendchip.webapp.busy`
 
-The webapp says when it is running a stage, so an idle one is not counted as a run.
+A marker file that says the webapp is running a stage.
 
 ### `webapp.busy.BUSY_DIR_ENV`
 
@@ -872,11 +891,11 @@ Only the rows edited, never the whole table as drawn: Pipeline Settings writes
 **Args:**
 
 - `config`: The experiment config (read only); it must hold a scan record (``bio2tiff.detected_raw_channels``), else the edit is refused.
-- `edits`: The request body: a list of rows, each ``{"raw": <raw name>}`` with an optional ``"name"`` (blank clears the typed name) and an optional ``"export"`` bool (null is absent; anything but a JSON bool refuses the whole edit). A row naming a raw channel that is neither scanned nor typed is ignored. Anything not a list is refused with a message.
+- `edits`: The request body: rows with ``"raw"``, and optionally ``"name"`` (blank clears it) and ``"export"`` (bool). Unknown raw channels are ignored; a malformed body is refused.
 
 ## `friendchip.webapp.detected`
 
-What the experiment's own metadata says, for the UI to SHOW — never to save.
+What the experiment's own metadata says, for the page to show and never to save.
 
 ### `webapp.detected.detected_settings`
 
@@ -1055,7 +1074,7 @@ Each Pipeline Settings number box: (the config key it saves, the lowest and the 
 
 ## `friendchip.webapp.staging`
 
-The "Work locally" staging service behind the webapp's Experiment Directory tab.
+"Work locally": copy an experiment to a local disk and its results back.
 
 ### `webapp.staging.PUSH_BACK_SETS`
 
@@ -1152,7 +1171,7 @@ Returns the patch rather than saving: the caller owns the config write, so
 
 - `work_dir`: The working directory, or the parent the user chose (resolved with ``resolve_working_directory`` either way); created if absent.
 - `origin`: The experiment's origin directory, copied from and given a breadcrumb naming the working directory.
-- `breadcrumb`: Write the origin's breadcrumb after the copy. The webapp passes False and writes it with :func:`record_working_directory` only once the working config is saved, so a refused move leaves the origin naming no working directory.
+- `breadcrumb`: Write the working directory into the origin's config. The webapp passes False and does it after saving the working config (:func:`record_working_directory`).
 
 ### `webapp.staging.TreeProgress`
 
@@ -1201,27 +1220,22 @@ def push_back(
 
 Copy the selected result trees from the working directory to the origin.
 
-``clear_source`` additionally REMOVES each tree from the working directory
-once it has copied — the scratch disk is the point of staging, and "Finish
-working locally" used to end by telling the user to clear ~169 GB by hand.
+``clear_source`` also removes each tree from the working directory once it has been
+copied. Only "Finish working locally" passes True. "Copy results back" can be used
+while the pipeline runs, and removing the trees then would destroy what the next
+stage reads.
 
-It defaults to False and must stay that way: plain "Copy results back" is the
-MID-RUN action, and deleting the local trees under a running pipeline would
-destroy the very data the next stage reads. Only the finish path passes True.
+Only trees that were selected and copied are removed. An unselected tree was copied
+nowhere, so removing it would lose data. ``remaining`` lists what is still there.
 
-Only trees that actually copied are cleared, and only the SELECTED ones — an
-unselected tree was never copied anywhere, so removing it would be data loss
-with no destination. What survives is reported in ``remaining``.
-
-``tree_cb`` is called once per tree, before its transfer starts, with a
-:class:`TreeProgress`. See that class for why a byte counter alone cannot
-describe this operation.
+``tree_cb`` is called once per tree, before its transfer, with a
+:class:`TreeProgress`.
 
 **Args:**
 
 - `work_dir`: The working directory holding the results.
 - `origin`: The experiment's origin directory, copied into.
-- `selected`: Keys of ``PUSH_BACK_SETS`` (``analysis``, ``tracking``, ``masks``, ``tiff``, ``movies``, ``logs``, ``reports``); an unknown key or an empty list is refused. A tree that is absent locally is skipped.
+- `selected`: Keys of ``PUSH_BACK_SETS``. An unknown key or an empty list is refused; a tree that does not exist locally is skipped.
 - `progress_cb`: Passed to each rclone transfer (see ``copy_tree``).
 - `tree_cb`: Called with a ``TreeProgress`` before each tree's transfer.
 - `dry_run`: Run rclone with ``--dry-run``; nothing is copied or cleared.
@@ -1331,9 +1345,42 @@ def is_staged(config: Mapping[str, Any]) -> bool
 
 *No docstring.*
 
+## `friendchip.webapp.tiff_import`
+
+The Bio2TIFF page's form for importing a folder of TIFFs.
+
+### `webapp.tiff_import.preview_tiff_import`
+
+```python
+def preview_tiff_import(state: ServerState, payload: Mapping[str, Any]) -> Answer
+```
+
+The mapping the form's entries come to, and nothing written.
+
+**Args:**
+
+- `state`: The webapp's server state; its config is read, never changed.
+- `payload`: The form: ``folder``, ``pattern``, ``channels`` (as in the file names -> name), ``leaveOut``, ``pixelSizeUm`` and ``intervalMin``.
+
+### `webapp.tiff_import.run_tiff_import`
+
+```python
+def run_tiff_import(state: ServerState, payload: Mapping[str, Any]) -> Answer
+```
+
+Write the mapping that was previewed, set the config up from it, and export.
+
+The export is the page's own Bio2TIFF run, so [INV-10] holds: while one is live
+the import is refused (409) and nothing is written.
+
+**Args:**
+
+- `state`: The webapp's server state.
+- `payload`: The form, as `preview_tiff_import` takes it, with ``previewed``, the mapping that preview gave. A folder that now maps otherwise is refused (409), nothing written.
+
 ## `friendchip.webapp.tracking_view`
 
-Tracking Viewer back end: lineage stacks, genealogy queries and frame rendering.
+Tracking Viewer: lineage stacks, genealogy queries and frame rendering.
 
 ### `webapp.tracking_view.GROWTH_FILL_COLUMN`
 

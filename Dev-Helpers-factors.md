@@ -1,63 +1,30 @@
 # Developer reference: `_helpers.factors`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
-Experiment factors — the generic per-position treatment axes.
+Experiment factors: the treatments a sample sheet gives each position.
 
-Phase F1 of the experiment-factors plan. Every growth analysis groups
-positions by one per-position quantity, and that quantity used to be hardwired
-to be *numeric* and *named* ``Cm``::
+An analysis asks for a role (``group_by`` or ``dose``), and the config binds a named
+factor to it. ``Cm`` is one numeric factor, usually bound to ``dose``.
 
-    mapping[str(int(row.Pos))] = float(row.Cm)     # non-numeric → silently dropped
+Resolving only reads files. A stage calls the two writers, `write_profile` and
+`write_cell_identity`.
 
-That collapses any experiment whose variable is not a dose of the drug into
-a single degenerate group, without saying so. This module replaces the four
-near-duplicate loaders with one resolver over a generic factor model:
+Inputs, first found wins: ``Metadata.txt``, then ``samples.csv`` in the same format
+(``;`` or ``,`` delimited). ``strains.csv`` adds strain properties.
+``cm_concentrations.csv`` is an output and is never read as a sheet.
 
-    a position carries an arbitrary set of named FACTORS; an analysis asks for a
-    ROLE (``group_by`` / ``dose``) and config binds a factor to
-    it.
+The sheet has two schemas, told apart by their header row (``_looks_legacy``).
 
-``Cm`` stops being special — it is one numeric factor that happens to be bound
-to ``dose`` in most experiments.
+Conventions:
 
-**Resolving factors reads files and writes none**: the module's two writers,
-`write_profile` and `write_cell_identity`, are called by a stage.
-
-Inputs, in precedence order
----------------------------
-``Metadata.txt``          the sample sheet; ``;`` or ``,`` delimited
-``samples.csv``           accepted alias, same format, read only when
-                          ``Metadata.txt`` is absent
-
-There is no fallback to ``cm_concentrations.csv`` (decision 2026-08-01): it is
-an output of this pipeline, so an experiment with no sample sheet gets a
-warning, never factors read from that file.
-
-``Metadata.txt`` carries **two schemas**, told apart by their header row
-(``_looks_legacy``): the legacy one (``Position;Sample;Treatment;Carbon``, with
-``Cm``/``Condition`` parsed out of ``Treatment``) and the current one
-(``Position;Species;Culture;Medium;Carbon;Antibiotic;Antibiotic_uM;Replicate``,
-every column a factor under its own name). They need separate readers, not just
-separate names: a legacy ``Treatment`` reads ``"Prot + Aux | Cm 0 μM"``, which
-the current parser would split on ``" + "`` into two bogus per-channel values.
-
-plus ``strains.csv`` (strain properties, joined by opaque label) and the config's
-``positions.mark_and_find_groups_detected`` (→ the ``Group`` factor).
-
-Sheet conventions
------------------
-* one row per position, always — a ``(position, channel)`` fact is packed into a
-  single row and expanded in memory, never onto extra rows
-* packed values separate on ``" + "`` (space-plus-space), NOT bare ``+``:
-  ``ICH-M9+2XGlu+2XTE+2XVit`` and ``StrainA+StrainB`` are real values here
-* the chamber's shared environment (``SHARED_ENVIRONMENT_COLUMNS``: medium, carbon,
-  drug and its dose, replicate, …) is never packed — ``" + "`` there is part of
-  the name (``ICH [Difco]-M9 + 0.01XTE + 0.01XVit``)
-* ``<Quantity>`` / ``<Quantity>_<unit>`` name a quantity and its magnitude;
-  a bare-unit header takes its quantity from the preceding column
+* One row per position. Per-channel values are packed into it.
+* Packed values are separated by ``" + "``; a bare ``+`` is part of a name.
+* ``SHARED_ENVIRONMENT_COLUMNS`` (medium, carbon, drug, dose, ...) are never packed.
+* ``<Quantity>_<unit>`` names a quantity and its unit. A bare unit takes its quantity
+  from the column before.
 
 ### `_helpers.ANY_CHANNEL`
 
@@ -650,24 +617,25 @@ partner_unjudged_rows: Any = None
 left_out: tuple[tuple[str, str, str], ...] = ()  # ``((label, kind, split token), ...)`` per chamber (one entry per ``<acquisition/>PosNN`` and split, never per channel): ``kind`` is ``"sparse"`` (a channel of it is below the gate) or ``"coupled"`` (a channel left only because its partner is). What a per-level figure's caption names (:func:`left_out_items`); the declared positions are not here, they have ``declared``.
 ```
 
-What :func:`drop_sparse_channels` decided. ``kept`` is the row set that may
-enter a level statistic; ``dropped`` names the SPARSE rows it removed (an
-automatic count), ``declared`` the positions the user declared out, each
-with its reason, and ``coupled`` the rows removed ONLY because
-their prototroph / auxotroph partner is below the gate — kept
-apart because they are different facts; ``applied`` is False when the sparse
-count could not run at all (a declaration applies regardless).
+What :func:`drop_sparse_channels` decided.
 
-``coupling`` says what became of the pairing: ``""`` (no pair was bound, or
-nothing to say), ``"applied"`` (a pair in a dose split was judged), or
-``"not applied: <why>"`` — a pair is bound but no dose split is known, so
-the partner is judged by nothing. Never silent. ``coupled_rows`` is the
-index of the coupled rows in the frame the gate read; ``partner_unjudged_rows``
-the index of the rows the coupled gate could not judge - inside a dose split, a
-bound pair whose partner has no count (NaN) or no row, and no other member is
-measurably below the gate. They are KEPT (no count is not an empty chamber) and
-a flag over them is NULL, never FALSE, as the sparse flag is NULL on a missing
-count.
+``kept`` holds the rows that may enter a level statistic. The removed rows are named
+by cause:
+
+* ``dropped``: the count is below the gate;
+* ``declared``: the user excluded the position, with its reason;
+* ``coupled``: only the prototroph / auxotroph partner is below the gate.
+
+``applied`` is False when the count could not run; a declaration applies regardless.
+
+``coupling`` is ``"applied"`` when a pair in a dose split was judged,
+``"not applied: <why>"`` when a pair is bound but no dose split is known, and ``""``
+otherwise.
+
+``coupled_rows`` is the index of the coupled rows in the frame the gate read.
+``partner_unjudged_rows`` is the index of the rows in a dose split whose partner has
+no count or no row, with no member measurably below the gate. These rows are kept,
+and a flag over them is NULL, never FALSE.
 
 ### `_helpers._read_experiment_type_from_metadata`
 
@@ -764,29 +732,23 @@ column named ``cm``, filing a medium as a drug dose.
 def axis_from_factor_name(name: str | None, *, numeric: bool = True) -> GroupAxis
 ```
 
-Rebuild the grouping axis from a factor NAME alone.
+Rebuild the grouping axis from a factor's name alone.
 
-:func:`group_axis` reads one experiment directory. A CROSS-EXPERIMENT reader
-has no single directory to read: ``growth_significance_multi`` is handed a
-frame pooled from several roots. ``growth_aggregate`` therefore records the
-bound factor's name on every row it writes (``axis_factor``), and this turns
-that one string back into the same ``GroupAxis`` every label / slug / title
-helper already accepts — so a cross-date figure names the factor its inputs
-actually varied instead of asserting Cm.
+A reader of several experiments has no single directory for :func:`group_axis`.
+``growth_aggregate`` therefore records the bound factor's name on every row
+(``axis_factor``), and this turns it back into the ``GroupAxis`` that the label,
+slug and title helpers accept.
 
-Quantity, unit, slug and label are derived exactly as :class:`Factor` derives
-them, so an axis rebuilt here is indistinguishable from one ``group_axis``
-resolved; a Cm (or empty) name returns the plain ``GroupAxis`` defaults, so
-every legacy aggregate keeps its existing labels and filenames byte for byte.
+Quantity, unit, slug and label are derived as :class:`Factor` derives them. A Cm or
+empty name returns the default ``GroupAxis``, so older aggregates keep their
+labels and filenames.
 
-``values`` stays EMPTY by construction. A pooled frame is keyed by
-``(date, position)``, so a ``position → level`` map would silently collide
-across dates. Nothing that takes a ``GroupAxis`` for LABELLING reads
-``values``; anything that needs the levels must read them from the frame.
+``values`` stays empty. A pooled frame is keyed by ``(date, position)``, and a
+``position → level`` map would collide across dates. Read the levels from the frame.
 
 **Args:**
 
-- `name`: The factor name a row records (``axis_factor``); ``None``, blank, or a legacy dose name (``cm`` or its long form, any case) gives the default ``GroupAxis``.
+- `name`: The factor name a row records (``axis_factor``). ``None``, blank, or a legacy dose name (``cm`` or its long form, any case) gives the default axis.
 - `numeric`: Whether the rebuilt axis is numeric; ignored when the default axis is returned.
 
 ### `_helpers.axis_is_numeric`
@@ -812,20 +774,11 @@ def axis_label(axis: GroupAxis | None) -> str
 
 X-axis label for the bound grouping factor.
 
-The Cm wording (with its µM unit) when the axis IS Cm or nothing is bound, so
-every existing dose plot is unchanged; the factor's own label otherwise.
-F4 moved FILENAMES onto the factor slug but left the on-plot text hardcoded,
-so a Medium-grouped run drew five medium names under an x-axis reading
-the default Cm label (``CM_AXIS_LABEL``) — the plot contradicting its own data.
+The default dose label (``CM_AXIS_LABEL``, with its µM unit) when the axis is Cm or
+nothing is bound; otherwise the factor's own label, ``axis.label``.
 
-``axis.label`` ALREADY carries the unit — :attr:`Factor.label` is defined as
-``"<quantity> (<unit>)"`` — so appending ``(unit)`` here was appending it a
-second time: every figure on a ``<Quantity>_<unit>`` factor read
-``"Antibiotic (µM) (µM)"``. Invisible on a Cm axis (short-circuited above) and
-on Medium/Species (no unit), so it hit exactly the current-schema dose
-experiments, on every figure any runner draws. It was found by LOOKING at a
-figure a factor rename had just produced; [INV-22] cannot see it,
-because the label names the right factor, just twice.
+``axis.label`` already carries the unit, because :attr:`Factor.label` is
+``"<quantity> (<unit>)"``. Do not append the unit again.
 
 **Args:**
 
@@ -915,20 +868,19 @@ It takes no ``cm_concentrations.csv`` path: the argument that once carried
 def cell_group_looks(record: Mapping[str, Any] | None) -> dict[str, dict[str, str]]
 ```
 
-``{group: {"label", "color"}}`` of an experiment whose plate mixes
-orientations; empty on every other, whose figures keep the channel's own look.
+``{group: {"label", "color"}}`` of an experiment whose plate mixes orientations.
 
-Such a plate's figures draw one series per (channel, cell type)
-(`experiment_cell_groups`), so one figure holds a prototroph on GFP beside one
-on mCherry. Each is named ``<cell type> (<channel>)`` and takes its cell type's
-colour from the identity record, as everywhere; the second channel carrying the
-same cell type takes a darker shade of it, or two boxes would look the same. A
-channel bound to one cell type throughout is named the same way. The bare name of
-a mixed channel is a position the sheet does not bind: it says so, since the
-experiment's own style names the cell type most positions hold.
-The experiment's style carries the groups (`resolve_expt_config`), so every
-figure that looks a group up through `channel_style` or `channel_color_map`
-draws it so.
+Empty on every other experiment, whose figures keep the channel's own look.
+
+A mixed plate's figures draw one series per (channel, cell type)
+(`experiment_cell_groups`). Each is named ``<cell type> (<channel>)`` and takes its
+cell type's colour from the identity record. A second channel carrying the same cell
+type takes a darker shade, to tell the two apart. A channel bound to one cell type
+throughout is named the same way. The bare name of a mixed channel stands for
+positions the sheet does not bind, and its label says so.
+
+The experiment's style carries the groups (`resolve_expt_config`), so every figure
+that uses `channel_style` or `channel_color_map` draws them this way.
 
 **Args:**
 
@@ -945,33 +897,26 @@ def cell_identity(
 ) -> dict[int, dict[str, dict[str, str]]]
 ```
 
-``{position: {channel: {"strain", "culture", "role"}}}`` — THE identity
-door.
+``{position: {channel: {"strain", "culture", "role"}}}`` from the sample sheet.
 
-Storage is keyed by channel (what was acquired); meaning is keyed by the
-cell (what the sample sheet says it is). This joins the two, once, from
-Metadata.txt alone:
+This is the one place that joins the channel acquired to the cell type in it.
 
-- ``Species`` names each strain, ``Culture`` its type, in the SAME order
-  (``E. coli StrainA-GFP + E. coli StrainB-mCherry`` / ``Prototroph +
-  Auxotroph``).
-- A ``Channel`` column, when the sheet has one, binds the parts to channels
-  in that order; otherwise each strain is bound to the ONE acquired channel
-  its name spells (``…-GFP``). Never by the config's channel order: a sheet
-  that lists the mCherry strain first would bind it to GFP.
-- ``culture`` is the sheet's word verbatim (any lab's vocabulary);
-  ``role`` folds it to ``prototroph`` / ``auxotroph`` where it names one,
-  else ``""``. ``strain`` is verbatim and never parsed.
+- ``Species`` names each strain and ``Culture`` its type, in the same order.
+- A ``Channel`` column, when present, binds them to channels in that order.
+  Otherwise each strain goes to the one acquired channel its name spells
+  (``…-GFP``). The config's channel order is never used.
+- ``strain`` and ``culture`` are the sheet's words, verbatim. ``role`` is
+  ``prototroph`` or ``auxotroph`` where ``culture`` names one, else ``""``.
 
-A position the sheet cannot bind (counts disagree, a strain naming no or two
-acquired channels, two strains on one channel) is LEFT OUT, never guessed —
-`friendchip validate` names it. Empty when the sheet has no Species/Culture.
+A position the sheet cannot bind is left out, and `friendchip validate` names it:
+the counts disagree, a strain names no or two acquired channels, or two strains
+share one. Empty when the sheet has no Species or Culture.
 
 **Args:**
 
 - `source_dir`: The experiment's source directory holding the sample sheet. The answer is cached per directory, acquired channels and sheet size and mtime.
 - `config`: The experiment config, or ``None``; ``channels.selected`` (less Phase) are the acquired channels strains are bound to, GFP and mCherry when it names none.
-- `quiet`: True reads the sheet without logging its warnings (`load_factors`), for a verifier whose stage logged them. The answer is the same; a quiet read is not cached, so a later read in the process still says what is wrong with the sheet.
+- `quiet`: True does not log the sheet's warnings, for a verifier whose stage did. It is not cached, so a later read logs them.
 
 ### `_helpers.cell_identity_record`
 
@@ -1027,7 +972,7 @@ suffix guards free-text treatment levels; cell types are a short vocabulary.
 
 **Args:**
 
-- `cell_type`: A cell type as `cell_type_of` gives it (any value, taken as text). Each run of characters other than ASCII letters and digits becomes ``_`` (``Δ`` included), a run at either end is dropped, and an empty result reads ``unnamed``.
+- `cell_type`: A cell type, taken as text. Runs of anything but ASCII letters and digits become ``_``, dropped at the ends; empty reads ``unnamed``.
 
 ### `_helpers.channel_groups`
 
@@ -1098,26 +1043,20 @@ def channel_strains(
 ) -> dict[int, dict[str, str]]
 ```
 
-``{position: {channel: strain label}}`` — which ORGANISM is on which channel.
+``{position: {channel: strain label}}``: which strain is on which channel.
 
-The sibling of `channel_roles`: that one answers "prototroph or auxotroph",
-this one "which strain". Both read the sheet's species cell, which spells the
-fluorophore into each strain name
-(``E. coli StrainA-GFP + E. coli StrainB-mCherry``), so the binding is DECLARED.
-The alternative — reading it off the pairing folder's ``<GFP>+<mCherry>``
-name — assumes an order the folder does not promise, and is the same
-hardcoded role&lt;->fluorophore assumption `channel_roles` refuses; a
-reversed pair or a folder that is not a pairing then names the wrong organism.
+`channel_roles` is its counterpart for the trophic role. Both read the sheet's
+species cell, where each strain name spells its fluorophore
+(``E. coli StrainA-GFP + E. coli StrainB-mCherry``). The folder name is not used,
+because it does not promise an order.
 
-The label is the sheet's text for that strain VERBATIM, for the reason
-`load_strains` keeps its keys opaque: trimming ``E. coli`` off the front and
-``-GFP`` off the back needs vocabularies of binomials and fluorophores, and a
-mis-trim is a silently wrong organism.
+The label is the sheet's text for the strain, verbatim. Trimming ``E. coli`` or
+``-GFP`` would need lists of species and fluorophores, and a wrong trim names the
+wrong organism.
 
-Each packed part is asked which fluorophore it names, rather than pairing by
-order: a part naming none, or two parts naming the same channel, is left out
-rather than guessed. Empty when the sheet has no species column — absence of
-a declaration is not a declaration of absence.
+Each packed part is asked which fluorophore it names. A part that names none, and
+two parts that name the same channel, are left out. Without a species column the
+result is empty.
 
 **Args:**
 
@@ -1134,25 +1073,20 @@ def colour_preset_for_roles(
 ) -> str | None
 ```
 
-Channel colour/label preset for one position's trophic roles.
+Channel colour and label preset for one position's trophic roles.
 
-COLOUR FOLLOWS IDENTITY: the preset
-is chosen from which channel carries which ROLE, never assumed from the
-fluorophore.
+Colour follows the role, never the fluorophore. ``by_channel``
+(`channel_roles`) binds roles to channels:
 
-``by_channel`` (from `channel_roles`) binds roles to channels:
-- a prototroph on GFP → ``ProtAux``, on mCherry → ``AuxProt``;
-- a lone auxotroph → the table that makes ITS channel yellow (``ProtAux``
-  on mCherry, ``AuxProt`` on GFP) — it used to be ``AuxAux`` whatever the
-  channel, so a GFP auxotroph was indigo;
-- two auxotrophs → the first by strain name (``strains``, from
-  `channel_strains`) is yellow: ``AuxAux`` when it is on mCherry,
-  ``AuxAuxSwapped`` on GFP (without strain names, ``AuxAux``).
+* a prototroph on GFP gives ``ProtAux``, on mCherry ``AuxProt``;
+* a lone auxotroph gives the table that makes its channel yellow: ``ProtAux`` on
+  mCherry, ``AuxProt`` on GFP;
+* of two auxotrophs, the first by strain name (``strains``, from `channel_strains`)
+  is yellow: ``AuxAux`` when it is on mCherry, ``AuxAuxSwapped`` on GFP.
 
-No binding → ``None``, the generic table, whose labels say the role is not
-declared. It never returns ``ProtAux`` there — that would assume the
-prototroph is on GFP, a guess the colour rule forbids. The preset is a colour
-choice, not a claim about composition — ask `is_coculture` for that.
+Without a binding the result is ``None``, the generic table, whose labels say the
+role is not declared. The preset is a colour choice and says nothing about the
+composition; ask `is_coculture` for that.
 
 **Args:**
 
@@ -1346,31 +1280,29 @@ def declared_exclusions(
 ) -> dict[int, str]
 ```
 
-THE resolver for ``growth_analysis.excluded_positions``:
-``{position number: reason}``.
+``{position number: reason}`` from ``growth_analysis.excluded_positions``.
 
-A position the user excludes, with a reason, leaves every pooled / per-level
-statistic, fit and summary figure, exactly as a sparse chamber does, and
-nothing else: its per-position analysis stays, as the proof of the reason.
-The whole position — both strains.
+An excluded position leaves every pooled or per-level statistic, fit and summary
+figure, with both its strains. Its per-position analysis stays.
 
-Raises :class:`DeclaredExclusionError` on anything it cannot read exactly:
-a non-list, an entry without a position number, a blank reason (a reason is
-REQUIRED — an exclusion nobody can explain is not reproducible), the same
-position twice, or a position the experiment does not select
-(``positions.selected`` as the config file holds it, when it lists any; a
-typo must not exclude nothing silently). A run's ``--positions`` narrows the
-run, not the experiment, so it is not what the entry is checked against.
-When the file selects none, a position the tree on disk does not hold is
-WARNED about, never refused (`unknown_declared_positions`). An
-entry naming an image cut into chambers excludes each of its SELECTED
-chambers that has no entry of its own, one selected later included, and the
-log says so; with none of them selected it is refused by the image's name.
+Raises :class:`DeclaredExclusionError` on:
+
+* a value that is not a list, or an entry without a position number;
+* a blank reason, or the same position twice;
+* a position that ``positions.selected`` in the config file does not list, when it
+  lists any. A run's ``--positions`` is not consulted.
+
+When the file selects none, a position missing from disk is only warned about
+(`unknown_declared_positions`).
+
+An entry naming an image cut into chambers excludes each of its selected chambers
+that has no entry of its own, including one selected later, and the log says so.
+With none selected, the entry is refused by the image's name.
 
 **Args:**
 
-- `config`: The experiment config, or ``None`` (nothing excluded); ``growth_analysis.excluded_positions`` is read and checked against the file's ``positions.selected`` when that list is not empty, else against the positions on disk (a warning; no tree, no check).
-- `quiet`: True logs neither note (an image's entry handed to its chambers, a position not on disk), for a VERIFIER whose stage logged them when it ran; a later read in the same process still logs them. What is refused is refused either way.
+- `config`: The experiment config, or ``None`` (nothing excluded). Entries are checked against the file's ``positions.selected``, or the positions on disk when it is empty.
+- `quiet`: True logs neither note, for a verifier whose stage logged them; a later read in the process still does. Refusals are unchanged.
 
 ### `_helpers.declared_multi_strain`
 
@@ -1520,7 +1452,7 @@ non-identifiable-fit guards already in the repo.
 
 - `source_dir`: The experiment's source directory holding the sample sheet.
 - `config`: The experiment config, or ``None``; ``analysis.factors.dose`` picks the factor.
-- `quiet`: True logs nothing: neither the sheet's warnings (`load_factors`) nor the line saying a constant dose factor does not apply. For a VERIFIER, whose stage logged them when it ran.
+- `quiet`: True logs neither the sheet's warnings (`load_factors`) nor the note on a constant dose factor, for a verifier whose stage logged them.
 
 ### `_helpers.dose_splits`
 
@@ -1590,44 +1522,27 @@ def drop_sparse_channels(
 ) -> SparseChannelVerdict
 ```
 
-The ONE door for "may this position × channel enter a LEVEL statistic?".
+Decide which rows may enter a level statistic. Every such statistic asks here.
 
-Two reasons a row may not, kept apart in what is reported:
+A row is left out for one of two reasons, reported apart:
 
-**Declared**: the user excluded the position, with a reason
-(``growth_analysis.excluded_positions``, read by :func:`replicate_gate`;
-on a study aggregate each row's own ``DECLARED_FLAG_COLUMN``). The whole
-position, every channel, whatever its count. Its per-position outputs stay
-— they are the proof of the reason; only level statistics leave it.
+* **Declared**: the user excluded the position (:func:`replicate_gate`; on a study
+  aggregate, each row's ``DECLARED_FLAG_COLUMN``). Every channel goes, whatever its
+  count. Such a row is never also named as sparse.
+* **Sparse**: the chamber holds too few cells of the strain to be a replicate. The
+  gate counts cells, because one cell can make hundreds of track segments, so
+  `n_tracks` cannot show it.
 
-**Sparse**: a chamber holding a handful of cells of one strain is not a
-replicate of the co-culture condition, but its growth rate is a perfectly
-ordinary number and nothing downstream could tell. Measured on one drug
-split: one position held 2 cells of a strain per frame against 114-700 in
-the other 19 positions, and those few cells — re-tracked over 400 frames —
-carried the dose-0 level mean to 0.126 h^-1, against 0.057 h^-1 with that
-position left out, and entered the ANOVA as a replicate. Hence a gate on
-CELLS, which `n_tracks` cannot substitute for: one cell makes hundreds of
-track segments.
+Returns a verdict and never raises on data, like :func:`level_coverage`. Three
+rules:
 
-Returns a VERDICT and never raises on data, like :func:`level_coverage` —
-each caller keeps its own error convention (a bare threshold in place of
-the gate is a programming error and raises ``TypeError``). Three rules the
-obvious implementation of the count gets wrong:
-
-* ``min_cells <= 0`` means the gate is OFF, not "drop everything" (the repo's
-  numeric-config rule: a legitimate 0 must survive).
-* An ABSENT column is not an empty chamber. Every ``growth_data.csv`` written
-  before this column existed lacks it, so the gate reports that it could not
-  run (``applied=False``) rather than passing silently — the caller says so.
-* A NaN count is KEPT. "Unmeasurable" is not "empty"; excluding on a missing
-  measurement is the same fabrication as a 0.0 standing in for no data.
-
-A declared row is named in ``declared`` only, never also as sparse.
+* ``min_cells <= 0`` turns the gate off.
+* A table without the count column gives ``applied=False``, and the caller says so.
+* A NaN count is kept: "not measured" does not mean "empty".
 
 **Args:**
 
-- `df`: A pandas DataFrame of growth rows (a ``growth_data.csv``, or a study aggregate), read for ``position``, ``channel``, ``split_label`` and the count column. ``None`` or empty gives a verdict with ``applied=False``.
+- `df`: A pandas DataFrame of growth rows, read for ``position``, ``channel``, ``split_label`` and the count column. ``None`` or empty gives ``applied=False``.
 - `gate`: The `ReplicateGate` to apply (`replicate_gate`, `study_replicate_gate`, ...); a bare number raises ``TypeError``.
 - `column`: The per-row cell count, median tracked cells per frame; defaults to ``cells_per_frame_median``.
 
@@ -1700,7 +1615,7 @@ in ``fluor_channel``, which `sparse_row_mask` matches the gate's
 
 **Args:**
 
-- `frame`: A pandas DataFrame with ``position`` and ``channel`` columns. Returned as is when no channel is mixed or either column is absent; otherwise a copy with ``channel`` rewritten and ``fluor_channel`` added.
+- `frame`: A pandas DataFrame with ``position`` and ``channel`` columns. With a mixed channel, returns a copy with ``channel`` rewritten and ``fluor_channel`` added; otherwise the frame itself.
 - `record`: The experiment's identity record (`read_cell_identity`), or ``None`` (no channel is mixed).
 
 ### `_helpers.experiment_colour_preset`
@@ -1734,34 +1649,25 @@ def experiment_fluor_channels(
 ) -> set[str]
 ```
 
-The fluorescence channels this experiment actually holds a strain in.
+The fluorescence channels this experiment holds a strain in.
 
-The ONE door for a two-channel stage's "does this experiment have a partner
-at all?" gate. The sheet decides when it can: the union of `declared_channels`
-over every selected position. When the sheet cannot say — no species column,
-or any selected position it does not name a channel for — the answer is the
-CONFIGURED fluorescence channels, exactly as before, because absence of a
-declaration is not a declaration of absence.
+A two-channel stage asks here whether the experiment has a partner at all. The
+sample sheet decides when it can: the union of `declared_channels` over every
+selected position. One config template may serve many experiments, so
+``channels.selected`` can name a channel that holds no strain.
 
-Why the sheet and not the config: one config template may serve many
-experiments, so `channels.selected` can name all three channels on an
-experiment whose 20 positions all hold one GFP strain. Segmentation and
-tracking read the sheet per position for the same reason; a gate
-reading the config fails the batch.
+When the sheet has no species column, or does not name a channel for some selected
+position, the answer is `configured_growth_channels`. That is not a list of known
+fluorophores, which would be empty on a label-free experiment
+(``channels.selected = ["Phase"]``) and make the stage fail instead of skip.
 
-The config fallback is `configured_growth_channels`, not a fluorophore allow-list
-(`growth_channels` itself narrows by this door). A fluorophore
-allow-list would answer EMPTY on a label-free experiment
-(`channels.selected = ["Phase"]`) — and empty is the one answer this gate reads
-as "cannot tell", so `growth_radius_analysis` failed rc=1 on a perfectly good
-single-strain experiment instead of skipping. One strain channel is a declared
-monoculture whatever it is called; an EMPTY selection still declares nothing,
-and the door returns the pair for it, so that case keeps its rc=1.
+One strain channel is a monoculture, whatever its name. An empty selection declares
+nothing, and the default pair is returned for it.
 
 **Args:**
 
 - `source_dir`: The experiment's source directory holding the sample sheet.
-- `config`: The experiment config, or ``None``. It supplies the configured strain channels (the fallback), ``positions.selected``, and the reporter mode (``acquisition.fluorescence_is_expression``), in which the configured channels are returned unread.
+- `config`: The experiment config, or ``None``: the configured strain channels, ``positions.selected`` and ``acquisition.fluorescence_is_expression``. With that on, the configured channels are returned unread.
 - `quiet`: Passed to `load_factors`: True keeps the sheet's warnings out of the log.
 
 ### `_helpers.experiment_group`
@@ -1774,26 +1680,20 @@ def experiment_group(
 ) -> str
 ```
 
-The NAMED group an experiment belongs to, for cross-experiment views.
+The named group an experiment belongs to, for views across experiments.
 
-Twelve strain-pair folders and one question folder is what the corpus looks
-like, and a reader comparing across it needs a level ABOVE the pair: "every
-Prototroph + Auxotroph pairing", or the question folder's own name. The ONE door, three sources in precedence order:
+Three sources, in order:
 
-1. ``general.experiment_group`` in the config — an explicit name wins, verbatim.
-2. A strain-PAIRING folder (``StrainA+StrainB_Glu_Dose0-20``: the ``A+B``
-   folder convention, the same one ``strain_condition`` already leans on) is one of
-   many asking the same question, so its group is the culture COMPOSITION
-   the sample sheet declares — ``Prototroph + Auxotroph``, ``Auxotroph +
-   Auxotroph``, ``Prototroph + Prototroph``. Co-culture positions decide
-   when there are any: an experiment may mix monoculture and co-culture
-   chambers, and a mono chamber must not rename the experiment. Among those, the most common composition; ties resolve
-   alphabetically so the answer is deterministic.
-3. Any other folder name IS the question: ``Repeat-study`` →
-   ``Repeat study``.
+1. ``general.experiment_group`` in the config, verbatim.
+2. The culture composition the sample sheet declares, when the folder names a strain
+   pairing (``StrainA+StrainB_Glu_Dose0-20``): ``Prototroph + Auxotroph``,
+   ``Auxotroph + Auxotroph`` or ``Prototroph + Prototroph``. Co-culture positions
+   decide when there are any, so a monoculture chamber does not rename the
+   experiment. The most common composition wins, and ties go alphabetically.
+3. Any other folder name, as text: ``Repeat-study`` gives ``Repeat study``.
 
-``""`` when nothing can say — a pairing folder with no sheet. Blank means
-UNKNOWN, and a consumer must not read it as a group of its own.
+``""`` when nothing can say, as for a pairing folder with no sheet. Blank means
+unknown, and must not be read as a group of its own.
 
 **Args:**
 
@@ -1807,27 +1707,19 @@ UNKNOWN, and a consumer must not read it as a group of its own.
 def factor_token(value: Any) -> str
 ```
 
-A filesystem-safe token for one level of a factor.
+A filesystem-safe token for one level of a factor. A token names exactly one
+level.
 
-**A token names exactly one level.** Numeric levels keep their compact form
-(``0``, ``12``, ``2.5``) so a Cm experiment's filenames are byte-identical to
-before. A categorical level is slugified, because ``ICH [MKDB9859]-M9`` cannot
-go in a filename as-is — and slugification is LOSSY, so the slug alone cannot
-be the identity: ``M9+TE`` and ``M9-TE`` are distinct levels, distinct
-grouping keys and distinct treatments, and both slugify to ``m9_te``. Each
-then wrote its per-level figure to one path, the second `os.replace`-ing the
-first, and a complete table silently lost a treatment's artifact with no
-collision warning.
+A numeric level keeps its compact form (``0``, ``12``, ``2.5``).
 
-So a categorical token carries a 4-char digest of the FULL value unless the
-value IS its own slug, in which case nothing was lost and the bare slug is
-already unique. ``E. coli SA1-GFP + E. coli SB2-mCherry`` additionally has
-its head shortened, to ``sa1_sb2_9e4b`` rather than 36 characters of path.
+A categorical level is slugified. Two levels can share a slug: ``M9+TE`` and
+``M9-TE`` both give ``m9_te``, and their files would replace each other. The token
+therefore adds a 4-character digest of the full value, unless the value is already
+its own slug. A strain pairing is also shortened, as in
+``sa1_sb2_9e4b`` for ``E. coli SA1-GFP + E. coli SB2-mCherry``.
 
-The digest is of the value alone, never of the set of levels present, so a
-token is stable: adding or removing a position cannot rename another level's
-files. That is why a collision is resolved by ENCODING rather than by
-numbering the duplicates — numbering would depend on who else is present.
+The digest depends on the value alone, never on the other levels present, so adding
+or removing a position does not rename another level's files.
 
 **Args:**
 
@@ -1892,30 +1784,25 @@ def group_map_or_pooled(
 ) -> tuple[GroupAxis, dict[int, Any]]
 ```
 
-``(axis, {position: level})`` for a grouped OR a deliberately pooled run.
+``(axis, {position: level})`` for a grouped or a deliberately pooled run.
 
-`build_group_map` returns ``{}`` for three different situations, and five
-runners treated all three as "Metadata.txt is missing or has no usable
-rows" at rc=1: no sample sheet (a real error), a role `auto` could not
-resolve (a real error, with a different cause), and a POOLED axis —
-``group_by: "none"``, or a sheet whose only varying column is a blocking
-factor — which is the documented, correct outcome for a single-condition
-experiment (wiki/Experiment-Factors.md). On one experiment with
-`group_by: "none"`, `growth_depth_analysis` returned rc=1 with that message
-against a complete 20-row sheet, and `reanalyse` stopped there.
+`build_group_map` returns ``{}`` in three situations. This function tells them apart:
 
-Pooled means ONE level for every position analysed — `POOLED_LEVEL` under
-`POOLED_AXIS` — so every per-level table, figure and statistic runs
-unchanged with a single group; dose-response views stay gated on
-`is_numeric_map` and skip with their stated reason. The two real errors
-raise `GroupingUnavailable` naming which one, so a runner reports the
-cause rather than a guess.
+* No sample sheet, or a role ``auto`` could not resolve: an error. Raises
+  `GroupingUnavailable`, which names the cause.
+* A pooled axis: ``group_by: "none"``, or a sheet whose only varying column is a
+  blocking factor. This is correct for a single-condition experiment.
+
+Pooled means one level, `POOLED_LEVEL` under `POOLED_AXIS`, for every position
+analysed. Every per-level table, figure and statistic then runs with a single group.
+Dose-response views stay gated on `is_numeric_map` and are skipped with their
+reason.
 
 **Args:**
 
 - `source_dir`: The experiment's source directory holding the sample sheet.
 - `config`: The experiment config, or ``None``; ``analysis.factors.group_by`` picks the factor.
-- `positions`: The positions the run analyses (``3``, ``"03"`` or ``"Pos03"``). Read only for a pooled axis, where each gets `POOLED_LEVEL`; a value carrying no digits then raises ``ValueError``.
+- `positions`: The positions the run analyses (``3``, ``"03"`` or ``"Pos03"``), read only for a pooled axis. A value with no digits raises ``ValueError``.
 
 ### `_helpers.has_cell_identity`
 
@@ -1940,7 +1827,7 @@ One dict per (position, channel) in *record*: ``position`` (int),
 
 **Args:**
 
-- `record`: A parsed identity record (`read_cell_identity`, `cell_identity_record`); ``None``, or a record without ``positions``, gives no rows. Rows come out in position-number order, channels alphabetical within a position.
+- `record`: A parsed identity record (`read_cell_identity`, `cell_identity_record`); ``None``, or one without ``positions``, gives no rows. Rows are ordered by position number, then channel.
 
 ### `_helpers.is_coculture`
 
@@ -2026,26 +1913,21 @@ over positions the run never opens.
 def level_group_label(value: Any) -> str
 ```
 
-The text a level is GROUPED by — and the tick that names that group.
+The text a level is grouped by, and the tick that names that group.
 
-Every significance test groups rows by this string, so it must be
-INJECTIVE over the levels present: two distinct numeric levels never share
-a label (0.0001 and 0.0002 once both rendered ``0`` and merged into one
-group). Hence the rule:
+Every significance test groups rows by this string, so two distinct numeric levels
+never share a label:
 
-* missing (``None`` or a float NaN) → ``NA``;
-* not convertible to a number (a medium, a strain pairing) → ``str(value)``
-  verbatim, unstripped;
-* an integral number → its integer digits (``0``, ``20``, ``1234567``; no
-  exponent, and ``-0.0`` is ``0``);
-* otherwise the 3-decimal form with trailing zeros removed, but ONLY when it
-  reads back as exactly the same number (``2.5``, ``0.125``);
-* otherwise the shortest round-trip text (``0.0001``, ``0.3333333333333333``).
+* missing (``None`` or a float NaN): ``NA``;
+* not a number (a medium, a strain pairing): ``str(value)``, unstripped;
+* an integral number: its integer digits (``0``, ``20``), with no exponent, and
+  ``-0.0`` is ``0``;
+* otherwise the 3-decimal form without trailing zeros, when it reads back as exactly
+  the same number (``2.5``, ``0.125``);
+* otherwise the shortest round-trip text (``0.0001``).
 
-Not :func:`level_label`, whose ``%g`` is a DISPLAY rule and is not injective
-(12 and 12.0000001 both read ``12``); the two agree on every integer and
-every exactly-representable ≤ 3-decimal level, which is every level the
-corpus uses. Reconciling them is a separate change.
+:func:`level_label` is for display only: its ``%g`` gives ``12`` for both 12 and
+12.0000001. The two agree on every integer and every level exact to 3 decimals.
 
 **Args:**
 
@@ -2163,7 +2045,7 @@ lines are not logged either (`load_strains`).
 **Args:**
 
 - `source_dir`: The experiment's source directory holding the sample sheet (``Metadata.txt`` or ``samples.csv``) and, optionally, ``strains.csv``.
-- `config`: The experiment config, or ``None``. ``channels.selected`` (less Phase) is what packed per-channel values are split onto, ``positions.mark_and_find_groups_detected`` adds a ``Group`` factor, and ``analysis.factors`` binds the roles (``group_by``, ``dose``).
+- `config`: The experiment config, or ``None``. Read for ``channels.selected`` (less Phase), ``positions.mark_and_find_groups_detected`` (the ``Group`` factor) and ``analysis.factors`` (the roles).
 - `strains_path`: A strain registry tried before ``strains.csv`` (see `load_strains`); ``None`` uses the default locations.
 - `quiet`: True keeps the warnings on ``table.warnings`` without logging them, as described above; False logs each one.
 
@@ -2189,8 +2071,8 @@ per variant.
 **Args:**
 
 - `source_dir`: The experiment's source directory; ``strains.csv`` is looked for there, then under its ``Growth_rates_analysis/``.
-- `extra_path`: A strain registry file tried before those two; ``None`` uses only the default locations. The first file that exists wins, and an unreadable one gives an empty registry.
-- `quiet`: True logs neither the number of strains loaded nor that the file could not be read: for a secondary read, whose stage logs both through its own (`load_factors`).
+- `extra_path`: A strain registry tried before those two; ``None`` uses only the default locations. The first file that exists wins; an unreadable one gives ``{}``.
+- `quiet`: True logs neither the number of strains nor a read failure, for a second read in a stage that logs both through `load_factors`.
 
 ### `_helpers.log_declared_exclusions`
 
@@ -2310,7 +2192,7 @@ table a runner writes.
 
 **Args:**
 
-- `df`: The table about to be written (a pandas DataFrame); its ``level``, ``level_label`` and ``level_numeric`` columns are renamed in a returned copy. ``None`` is returned as is.
+- `df`: The table to write (a pandas DataFrame); a copy is returned with ``level``, ``level_label`` and ``level_numeric`` renamed. ``None`` is returned as is.
 - `axis`: The bound grouping axis; ``None`` or a ``cm`` axis names the column ``cm_concentration``.
 
 ### `_helpers.no_strain_declared`
@@ -2509,7 +2391,7 @@ twin of the column parser the declared-exclusion masks use.
 
 **Args:**
 
-- `value`: One position cell: an int, a float (``2.0``; NaN gives None) or a label such as ``"Pos02"``. A bool, or anything that does not parse, gives None.
+- `value`: One position cell: an int, a float (``2.0``) or a label such as ``"Pos02"``. A bool, NaN, or anything that does not parse gives None.
 
 ### `_helpers.position_strains`
 
@@ -2601,9 +2483,9 @@ warns on the console, which `friendchip status --json` must not carry.
 
 **Args:**
 
-- `config`: The experiment config, or ``None``. It supplies the threshold (``growth_analysis.min_cells_per_frame``), the declared exclusions, the dose splits, and the source directory whose identity record (or sample sheet) gives the roles.
-- `read_sheet`: False reads only the identity record, never the live sample sheet (the status read); True also reads the sheet when there is no record and a dose split is declared.
-- `quiet`: True reads the sheet, where ``read_sheet`` lets it, and the declared exclusions without logging their warnings: the same roles and exclusions, so the same gate, for a VERIFIER whose stage logged them when it ran. ``read_sheet=False`` is not that: with no identity record it leaves the roles empty, a different gate from the one the run recorded.
+- `config`: The experiment config, or ``None``. It supplies the threshold (``growth_analysis.min_cells_per_frame``), the declared exclusions, the dose splits and the source directory, whose identity gives the roles.
+- `read_sheet`: False reads only the identity record. True also reads the sample sheet when there is no record and a dose split is declared.
+- `quiet`: True gives the same gate without logging warnings, for a verifier. ``read_sheet=False`` instead can leave the roles empty, which is another gate.
 
 ### `_helpers.replicate_gate_record`
 
@@ -2694,7 +2576,7 @@ position, a blank reason, a position twice, or one not selected.
 
 **Args:**
 
-- `config`: The experiment config, or ``None`` (nothing excluded); ``acquisition.reporter_excluded_positions`` is read and checked against the file's ``positions.selected`` when that list is not empty, else against the positions on disk (a warning).
+- `config`: The experiment config, or ``None`` (nothing excluded). Entries are checked against the file's ``positions.selected``, or the positions on disk when it is empty (a warning).
 
 ### `_helpers.reporter_row_mask`
 
@@ -2738,7 +2620,7 @@ verified an empty scope as complete. A loss is reported, never certified.
 
 **Args:**
 
-- `config`: The experiment config; its source directory locates the Tiff tree and the sample sheet. With no source directory every position and channel is a job; with no Tiff tree every channel counts as acquired, except one the sheet declares absent at that position.
+- `config`: The experiment config. Without a source directory every channel is a job. Without a Tiff tree, every channel the sheet does not exclude is acquired.
 - `positions`: The position directory names (``Pos03``) the stage runs.
 - `channels`: The channel names the stage runs.
 
@@ -2774,26 +2656,22 @@ shape that drifts. Enforced by a rule in the maintainers' test suite.
 def resolve_pooled_axis(df: Any) -> tuple[GroupAxis, str | None]
 ```
 
-The grouping axis a POOLED, cross-experiment frame varies, and its column.
+The grouping axis of a frame pooled from several experiments, and its level
+column.
 
-The counterpart of :func:`group_axis`, which needs one experiment directory
-and so cannot answer for a frame concatenated from several. Precedence:
+:func:`group_axis` needs one experiment directory, so it cannot answer for such a
+frame. Two sources, in order:
 
-1. :data:`AXIS_FACTOR_COLUMN` — recorded per row by ``growth_aggregate``.
-   Authoritative, and the only source that names the FACTOR rather than
-   inferring it from a column spelling.
-2. the legacy ``chloramphenicol_concentration`` / ``cm_concentration``
-   column via :func:`find_level_column` — every aggregate written before
-   that column existed, all of which are Cm by construction.
+1. :data:`AXIS_FACTOR_COLUMN`, which ``growth_aggregate`` records on every row. It
+   names the factor itself.
+2. The legacy ``chloramphenicol_concentration`` / ``cm_concentration`` column
+   (:func:`find_level_column`), in aggregates written before that column existed.
 
-Raises when the pooled roots disagree about what they varied: two different
-treatments on one axis is not a comparison, and the failure is otherwise
-silent (each root contributes its own level column, so every row is blank in
-the other's and a reader that picks one analyses half the data).
+Raises when the pooled experiments varied different factors: their levels cannot be
+compared on one axis.
 
 Returns ``(axis, level_column)``. ``level_column`` is ``None`` when the frame
-carries no level at all — the caller's cue to skip with a stated reason
-rather than invent one.
+carries no level, and the caller then skips with a stated reason.
 
 **Args:**
 
@@ -2883,7 +2761,7 @@ absence, so an experiment with no metadata behaves exactly as it did.
 
 **Args:**
 
-- `config`: The experiment config; its source directory locates the sample sheet and ``channels.selected`` names the channels looked for. No source directory, or a sheet that cannot be read, gives ``{}``.
+- `config`: The experiment config: its source directory locates the sample sheet, and ``channels.selected`` names the channels. Without a directory or a readable sheet, ``{}``.
 
 ### `_helpers.slug_for_factor_name`
 
@@ -2911,28 +2789,21 @@ def sparse_channel_pairs(
 ) -> SparseChannelPairs
 ```
 
-:func:`drop_sparse_channels` for a stage that pools LINEAGE tables per
-level (``growth_time_analysis``, ``growth_depth_analysis``).
+:func:`drop_sparse_channels` for a stage that pools lineage tables per level.
 
-Those stages read per-position lineage tables, which carry no cell count;
-the count is ``growth_analysis``'s, on the whole chamber's
-``growth_data.csv`` under ``analysis_dir`` (read through the scope door,
-``io.scopes.growth_data_csv``). It describes the whole channel, so one
-answer serves every scope — the interface rows carry the same count on
-purpose. ``split_token`` selects that split's rows (the root token, or
-None, an unsplit table's).
+Lineage tables carry no cell count. The count comes from ``growth_analysis``'s
+whole-chamber ``growth_data.csv`` (``io.scopes.growth_data_csv``) and describes the
+whole channel, so one answer serves every scope.
 
-A (position, channel) with no row here is KEPT, like a NaN count: no count
-is not an empty chamber. A missing table is the count not running, said in
-``verdict.reason``, never a pass — but a DECLARED position (the gate's) is in ``pairs`` whatever the table holds: the declaration is
-config, not data. Measured on one drug split: a 2-cell chamber drew the
-dose-0 depth profile at ~0.12 h⁻¹ near the mouth where the other four
-chambers read ~0.002 (22 bins, 1,564 cell-frames).
+* A (position, channel) with no row in that table is kept, like a NaN count.
+* A missing table means the count did not run, and ``verdict.reason`` says so.
+* A declared position is in ``pairs`` whatever the table holds, because the
+  declaration is config, not data.
 
 **Args:**
 
 - `analysis_dir`: The experiment's ``Growth_rates_analysis/`` directory; the whole-chamber ``growth_data.csv`` under it supplies the counts.
-- `split_token`: The split's token; rows whose sanitised ``split_label`` matches it are read. ``None`` (or the root token ``__root__``) selects the rows with no split label, and a table without a ``split_label`` column is read whole.
+- `split_token`: The split's token, matched against the sanitised ``split_label``. ``None`` or ``__root__`` selects rows with no label; a table without that column is read whole.
 - `gate`: The `ReplicateGate` to apply (`replicate_gate`); a bare number raises ``TypeError``.
 
 ### `_helpers.sparse_row_mask`
@@ -3005,7 +2876,7 @@ record) gets ``""`` — never a guess from the channel name.
 
 **Args:**
 
-- `frame`: A pandas DataFrame with ``position`` (a number or ``PosNN``) and ``channel`` columns. It is not modified; a new frame is returned. Without either column every identity column is ``""``.
+- `frame`: A pandas DataFrame with ``position`` (a number or ``PosNN``) and ``channel`` columns; not modified. Without either, every identity column is ``""``.
 - `record`: The identity record to join (`read_cell_identity`), or ``None`` (every identity column ``""``).
 
 ### `_helpers.stamp_declared_exclusions`
@@ -3039,7 +2910,7 @@ the coupled gate reads each row's own experiment.
 
 **Args:**
 
-- `frame`: A pandas DataFrame of growth rows; copied, not modified. Each row's split is read from ``split_label``. A row with no split, or a frame without that column, is stamped True when *splits* is non-empty and False otherwise.
+- `frame`: A pandas DataFrame of growth rows; copied. The split is read from ``split_label``. A row without one is True only when *splits* is non-empty.
 - `splits`: The experiment's declared dose split tokens (`dose_splits`, already sanitised); empty means none declared.
 
 ### `_helpers.study_replicate_gate`

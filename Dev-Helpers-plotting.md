@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.plotting`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -25,6 +25,14 @@ CM_CONCENTRATION_UNIT = 'µM'
 GROWTH_RATE_UNIT = 'h⁻¹'
 ```
 
+### `_helpers.LEGEND_WRAP_CHARS`
+
+```python
+LEGEND_WRAP_CHARS = 60
+```
+
+A legend line, in characters: a group's label wider than this is wrapped, so a legend stays a few inches wide whatever the group names.
+
 ### `_helpers.PLOT_DPI`
 
 ```python
@@ -44,33 +52,21 @@ def _apply_plot_style(
 ) -> None
 ```
 
-Standard FriendChip plot aesthetics: clean spines, no grid, consistent fonts.
+Standard FriendChip plot style: clean spines, no grid, consistent fonts.
 
-``y_from_zero`` anchors the y-axis at 0 so growth-rate-magnitude plots are
-scale-comparable across figures: 0 is always in view, with a margin PAST it
-rather than flush on the spine — the bound that would otherwise sit on the
-wrong side of zero is opened to a 5% margin, and a bound that already spans
-zero keeps the margin its own data earned. That applies to the TOP as well as
-the bottom, because an all-negative signed rate is an ordinary trajectory
-here and its autoscaled top is below zero. Every case therefore looks alike,
-which is the point: they are the same quantity. Must be applied after the
-data is plotted — like the rest of the styling here — so the auto-scaled
-bounds are preserved. Anchoring only widens the window; it never excludes an
-observation.
+``y_from_zero`` keeps 0 in view on the y-axis, so growth rates can be compared
+across figures. A growth rate has a true zero, and an axis that starts at the
+smallest value exaggerates every difference on it.
 
-**DEFAULTED FROM THE Y-LABEL, not off.** It began as an opt-in flag, and the
-opt-in was the defect: three figures the user found on 2026-08-19 —
-`greulich_model_fit`, `greulich_growth_rates_bw`, `normalized_growth_rates` —
-simply never passed it, so a normalised growth rate falling 1.00 → 0.30 filled
-the whole canvas from a floor of 0.25 and read as near-total inhibition. A
-growth rate has a true zero; an axis that starts at the smallest datum
-exaggerates every difference on it, and nothing on the figure says so. Keying
-the default off the y-label makes the rule follow the QUANTITY rather than a
-per-call-site memory, which is the same reason `axis_label` owns the axis text.
+It is on by default when the y-label names a growth rate. Correlation coefficients,
+z-scores and effect sizes do not trigger it. Pass ``False`` to switch it off. Log
+scales are skipped, because 0 is not on them.
 
-Pass ``False`` to override — and correlation coefficients, z-scores and effect
-sizes need no override: their labels do not name a growth rate, so they never
-trip the default. Log scales are skipped outright, 0 not being on them.
+The bound on the wrong side of zero, at the top or the bottom, is opened to a 5%
+margin past it. A bound that already spans zero is kept. The window only widens, so
+no observation is cut off.
+
+Call it after the data is plotted, so the automatic bounds are kept.
 
 ### `_helpers._ci95_across_positions`
 
@@ -107,19 +103,13 @@ def _fit_title(ax: Any, title: str) -> str
 
 Wrap ``title`` so it fits the figure it is drawn on.
 
-A title is set in points and a figure in inches, so a long title on a
-narrow figure runs off BOTH edges — and nothing else on the canvas says
-so. Measured 2026-09-20 on a one-level (pooled) box plot, 6 in wide:
-"Growth rate distribution (positive-growth windows) by All positions"
-lost its last word on both sides; the same class ran a title off the
-canvas on 2026-08-03. Wrapping at the figure's width keeps every word.
-A title that already carries newlines is wrapped line by line, so a
-caller's own second line stays where it put it.
+A title is set in points and a figure in inches, so a long title on a narrow figure
+runs off both edges, and nothing on the figure says so. Wrapping keeps every word. A
+title that already has newlines is wrapped line by line.
 
-The title is centred on the AXES, not the figure, so the room it has is
-twice the distance from the axes' centre to the nearer canvas edge. A
-colourbar pulls the axes left: wrapped at the full figure width, the
-paired-strain scatter's title ran off the left edge.
+The title is centred on the axes, not on the figure. The room it has is twice the
+distance from the axes' centre to the nearer edge of the canvas. A colourbar pulls
+the axes to the left, so the full figure width would be too much.
 
 ### `_helpers._save_figure_atomic`
 
@@ -193,7 +183,7 @@ why belongs on the analysis's wiki page.
 **Args:**
 
 - `text`: The note to add; leading and trailing whitespace is stripped, and empty or `None` adds nothing. The previous note is restored on exit.
-- `left_out`: What the stage's own rules leave out of the figures (levels a validation refused, say), as ``(phrase, reason, labels)`` entries: ``("left out (refused by division validation)", None, ["GFP at 5"])``. They join the ONE left-out line, after the declared, gate and reporter kinds, fitted by its rule, and are not prose, so the names never count against the budget. A label is shown as given, never folded into a range. Nested blocks add theirs after the outer block's; the previous entries are restored on exit.
+- `left_out`: What the stage's own rules leave out, as ``(phrase, reason, labels)`` entries. They join the one left-out line, labels as given. Nested blocks add theirs.
 
 ### `_helpers.active_reporter_exclusions`
 
@@ -233,8 +223,8 @@ Declare the analysis scope for the figures saved inside the block.
 **Args:**
 
 - `scope`: The analysis scope name (`whole_chamber`, `interface_<R>um`, `interface_both_<R>um`); `None` or the whole chamber adds no caption. The previous scope is restored on exit.
-- `whole`: The label the figures give the channel an ``interface_<R>um`` scope keeps over the whole chamber (its legend's name for it), so the caption names it; `None` says "partner", unless *record_dir* names it.
-- `record_dir`: With *whole* `None`, the ``Growth_rates_analysis/`` directory whose ``growth_scopes.json`` names the channel every position keeps whole (`io.scopes.unselected_channel`); a plate keeping different channels, or no record, leaves "partner" (a caption never fails a stage).
+- `whole`: The label of the channel an ``interface_<R>um`` scope keeps over the whole chamber, for the caption. `None` says "partner", unless *record_dir* names it.
+- `record_dir`: With *whole* `None`, the ``Growth_rates_analysis/`` directory whose ``growth_scopes.json`` names that channel (`io.scopes.unselected_channel`). Channels that differ between positions name none.
 - `legend`: How the figures name a channel (`channel_legend` over their palette, say), applied to the channel *record_dir* names; `None` shows the channel name.
 
 ### `_helpers.category_figsize`
@@ -250,7 +240,7 @@ Widen a figure so N categorical levels each get room for their label.
 
 **Args:**
 
-- `labels`: The category labels the x axis will show; each gets 1 in of width, or 1.5 in when any is longer than 12 characters, plus 2 in.
+- `labels`: The category labels on the x axis. Each gets 1 in of width, or 1.5 in when any is over 12 characters, plus 2 in.
 - `base`: The (width, height) in inches to start from; the width is only ever widened and the height is returned unchanged.
 
 ### `_helpers.clear_active_axis`
@@ -302,7 +292,7 @@ are none.
 
 **Args:**
 
-- `items`: The declared exclusions: a tuple of `(label, reason)` pairs, used as is, or anything else the declared-exclusion reader accepts (a `ReplicateGate`, a `{position number: reason}` or `{"PosNN": reason}` map).
+- `items`: The declared exclusions: a tuple of `(label, reason)` pairs, or what the declared-exclusion reader accepts (a `ReplicateGate`, or a `{position: reason}` map).
 - `width_in`: Figure width in inches the line is cut to (15 characters per inch, never under 40).
 - `left_out`: `(label, reason)` pairs the split's own gate left out.
 
@@ -335,7 +325,7 @@ figures do not change.
 **Args:**
 
 - `ax`: The matplotlib axes whose x tick labels are rewritten (in place).
-- `labels`: The category labels in tick order, one per x position from 0; when the longest is at most 12 characters nothing changes, above 16 they are also rotated.
+- `labels`: The category labels in tick order, one per x position from 0. Nothing changes up to 12 characters; above 16 they are also rotated.
 
 ### `_helpers.frame_on_values`
 
@@ -369,9 +359,28 @@ points: the caller says so). Returns the number off scale.
 - `framing`: The values that own the scale (the gated fits); non-finite values, and non-positive ones on a log axis, are ignored.
 - `shown`: Every value drawn; those beyond the new limits are counted and stated on the axes.
 - `axis`: `"y"` (the default) or `"x"`: which axis is framed.
-- `pad_frac`: Margin beyond the framed range, as a fraction of its span (in log10 units on a log axis, at least 0.05 decade; on a linear axis at least 10% of the largest value).
+- `pad_frac`: Margin beyond the framed range, as a fraction of its span (minimum: 0.05 decade on a log axis, 10% of the largest value otherwise).
 - `noun`: What the values are called in the "N &lt;noun> off scale" note.
 - `note_top`: Put the note in the top-right corner instead of the bottom-right.
+
+### `_helpers.legend_beside_panels`
+
+```python
+def legend_beside_panels(ax: Any, *, panels: Iterable[Any] | None = None) -> None
+```
+
+Hang ``ax``'s legend outside the panels, at their right, its top on
+``ax``'s top. Does nothing when ``ax`` has no legend.
+
+Inside a panel, the legend of a long group name sat on the data or ran past
+the figure's edge. The caller builds the legend, with its labels wrapped,
+and calls this after ``tight_layout``, which then keeps the panels' size;
+saving with ``bbox_inches="tight"`` widens the figure to hold the legend.
+
+**Args:**
+
+- `ax`: The panel whose legend is moved.
+- `panels`: The panels the legend must clear, tick labels and notes included. None (a lone panel) starts it 2% of the panel's width to the right.
 
 ### `_helpers.level_colours`
 
@@ -559,6 +568,22 @@ ready for `active_footnote` (the caption does not wrap a note itself).
 
 - `fig`: The figure the note will be saved on; its width sets the line length.
 - `text`: The note; each of its own lines is kept and wrapped on its own. Empty or `None` gives `None`.
+
+### `_helpers.wrap_labels`
+
+```python
+def wrap_labels(labels: Iterable[Any], width: int = LEGEND_WRAP_CHARS) -> list[str]
+```
+
+Each label wrapped to ``width`` characters, broken only at spaces: a long
+group name (a level of 166 characters) makes its legend or tick label
+taller, never the saved figure inches wider. A word
+longer than ``width`` (a strain pair, ``A-R``) is kept whole on its line.
+
+**Args:**
+
+- `labels`: The labels, in the order to return them.
+- `width`: The longest line, in characters.
 
 ### `_helpers.wrap_level`
 

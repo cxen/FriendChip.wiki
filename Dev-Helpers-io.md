@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.io`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -211,7 +211,7 @@ place the splits side by side.
 
 - `frame`: A table with ``position`` and ``frame`` columns; returned with the two columns added.
 - `exp_dir`: The experiment directory (holding its TIFF root, ``paths.tiff_directory``, default ``Tiff/``).
-- `config`: The member's config (a mapping); its ``growth_analysis.time_between_images_min`` is the fallback interval. One that is no interval is read only where a position needs it: that position gets no hours, and the log names the experiment.
+- `config`: The member's config. Its ``growth_analysis.time_between_images_min`` is the fallback interval; a position that needs an unusable one gets no hours, and the log says so.
 
 ### `_helpers.growth_time_files`
 
@@ -223,22 +223,23 @@ def growth_time_files(
 ) -> tuple[list[tuple[str | None, Path]], list[str]]
 ```
 
-``(files, stale)``: the ``(split token or None, path)`` of every
-``all_positions_*.csv`` `growth_time_analysis` wrote under one scope, ``<scope>/time_analysis/[<split>/]``, that the member's config
-still declares, and the folders left out.
+``(files, stale)``: one scope's time-course tables, and the folders left out.
 
-The split is the file's own directory, judged by name against the config,
-never by walking the tracking tree (a study member may have none): while
-``splits.split_ranges`` declares splits, a folder whose split token
-(`sanitize_split_label`) no declared split and no
-``growth_time_analysis.selected_splits`` entry has is an earlier run's (a
-renamed or removed split), and so are the flat files of the unsplit run
-from before splits were added (named `STALE_ROOT_FOLDER_LABEL`), even when
-the selection names the root, which every stage refuses once splits are
-declared. With nothing declared, every folder is read, as
-the runner then takes every tracking folder as a split. Two
-declared names sharing a folder are not refused here: the folder is read.
-The rule is `kept_split_tokens`, which the warehouse reads too.
+``files`` holds ``(split token or None, path)`` for every ``all_positions_*.csv``
+under ``<scope>/time_analysis/[<split>/]`` whose split the member's config still
+declares.
+
+The split is the file's directory, judged by name against the config. The tracking
+tree is not read, because a study member may have none. With splits declared, these
+are stale:
+
+* a folder that no declared split and no ``growth_time_analysis.selected_splits``
+  entry names;
+* the flat files of an unsplit run (`STALE_ROOT_FOLDER_LABEL`), even when the
+  selection names the root.
+
+With none declared, every folder is read. Two declared names that share a
+folder are not refused here. The warehouse uses the same rule (`kept_split_tokens`).
 
 **Args:**
 
@@ -498,7 +499,7 @@ window/lifetime statistic must not merge two segments into one cell.
 
 **Args:**
 
-- `mapping`: Values keyed by (original trackID, frame), as measured before the gate (e.g. a proximity verdict per cell-frame); never modified. When no row was renumbered this same object is returned, otherwise an extended copy.
+- `mapping`: Values keyed by (original trackID, frame), as measured before the gate; never modified. Returned itself when no row was renumbered, else as an extended copy.
 - `csv_path`: The post-gate lineage table whose renumbered rows (see `source_track_ids`) supply the segment keys.
 
 ### `_helpers.restore_track_identity`
@@ -517,7 +518,7 @@ merged-mask, segments; a forest builder passes ``False`` and blanks phenotype it
 **Args:**
 
 - `df`: A lineage per-cell table read from `track_output_strack_updated.csv` (a pandas DataFrame); never modified. A table without `source_trackID` is returned itself, otherwise a re-keyed copy.
-- `pre_jump_only`: True (the default) keeps only each track's first segment (`segment_index` 0, a blank counted as 0), dropping the post-jump, possibly merged-mask segments; False keeps every segment. Either way the re-keyed copy has no `source_trackID` or `segment_index`, so a forest builder passes False and blanks the post-jump phenotype BEFORE this call.
+- `pre_jump_only`: True (default) keeps only each track's first segment (`segment_index` 0 or blank). False keeps all; blank the post-jump phenotype before this call.
 
 ### `_helpers.save_csv_atomic`
 
@@ -527,31 +528,19 @@ def save_csv_atomic(path: Path | str, frame: Any, **kwargs: Any) -> None
 
 Write a CSV that an interrupted run cannot leave half-written.
 
-`DataFrame.to_csv` streams into the destination, so a killed stage leaves a
-TRUNCATED table at the real path. That is worse here than for a TIFF: a
-short CSV is indistinguishable from a small one, so nothing downstream can
-detect it — every `growth_*` analysis reads the lineage table and would
-simply compute on fewer cells, silently.
+A truncated table looks like a small one, so a stage that read it would compute on
+fewer cells without a warning.
 
-Three lineage sites made it sharper by rewriting the file IN PLACE
-(read_csv -> modify -> to_csv on one path), where a kill destroyed a table
-that already existed and cost ~58 min to produce.
+The table goes to a temporary file in the same directory and is then renamed with
+`os.replace`, which is atomic only within one filesystem. The temporary name,
+`<name>.<random>.partial` (`tempnames.temp_prefix`), matches neither a `*.csv` glob
+nor the resume count of outputs, and is unique per writer.
 
-Temp file in the SAME directory, because `os.replace` is only atomic within
-one filesystem. Its name is `<name>.<random>.partial` (`tempnames.temp_prefix`; never dot-prefixed) and does NOT end in `.csv`, so
-neither a concurrent `*.csv` glob nor the resume helper's output count
-(`_count_outputs`) can mistake it for output — and `mkstemp` keeps it unique
-so two writers targeting one path cannot race on a shared temp name.
+A table byte-identical to the one at ``path`` is not written, so the file keeps its
+modification time. `fingerprint_inputs` reads that time, and a rewrite of unchanged
+tables would make every later stage recompute.
 
-NOT for an incremental reassembly, which never holds the whole table: that
-goes through `stream_csv_atomic` (one temp for the whole stream, one rename).
-
-A table byte-identical to the one already at ``path`` is NOT replaced, so
-its mtime stays. `fingerprint_inputs` stats (name, size, mtime), and a
-re-run of `growth_analysis` that rewrote unchanged `_updated.csv` tables
-made every downstream resume record call its inputs changed: a figure-only
-redraw of the corpus cost ~23 h instead of ~9. The comparison
-reads the old file once, which is far cheaper than what it saves.
+For a table written part by part, use `stream_csv_atomic`.
 
 **Args:**
 

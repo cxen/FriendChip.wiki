@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.stats`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -104,7 +104,7 @@ view's ratios are exactly 1), not a sample, and the caller must not send one.
 **Args:**
 
 - `samples`: ``{level label: values}``; non-finite values are dropped.
-- `levels`: ``{level label: numeric dose}`` for the same labels; the first label whose dose is 0 is the reference, and the dosed rows are sorted by dose.
+- `levels`: ``{level label: numeric dose}`` for the same labels. The first label with dose 0 is the reference, and the rows are sorted by dose.
 - `alpha`: The family-wise significance level; ``reject`` is ``p_adj < alpha`` and the intervals are at ``1 - alpha``.
 
 ### `_helpers.has_positive_baseline`
@@ -141,65 +141,22 @@ def partner_effect_adjusted(
 
 ``growth ~ chamber + b_partner·partner + b_own·own + b_depth·depth``.
 
-Returns each coefficient with its standard error, plus a 95% CI for the
-partner term, ``r_squared``, ``n`` and ``vif`` (the partner column's
-variance-inflation factor). Plain numpy — no new dependency.
+Call it per split. Returns a dict: each coefficient with its standard error, a 95%
+CI for the partner term, ``r_squared``, ``n`` and ``vif`` (the partner column's
+variance inflation factor). Entries are NaN when the fit is not identified; it never
+raises. Rows with a non-finite value are dropped.
 
-**All three terms are results, not only adjustments.** ``partner`` is the
-amount of the other strain nearby, ``own`` the amount of the cell's own
-strain, ``depth`` its distance from the chamber opening. Report them; do not
-describe this as "controlling for" density and depth, which invites deleting
-the terms whose values are the finding.
+All three terms are results: the other strain nearby, the own strain nearby and the
+depth.
 
-**Joint regression, not residualisation.** Regressing growth on own density
-and then regressing the residual on partner is unbiased only if *both* sides
-are residualised (Frisch–Waugh–Lovell). Joint is simpler and correct, and it
-is what makes the standard errors comparable across terms.
+**Standard errors**. The rows are overlapping windows and not
+independent. ``position`` gives each chamber its own intercept, so ``b_partner`` is
+the association within chambers. ``track`` clusters the errors by track (CR1), with
+t(n_tracks - 1). Without it they are iid and too narrow, and ``se_method`` says so.
+Mother and daughter tracks count as independent.
 
-**Within the chamber, clustered by track**. The rows are
-overlapping sliding windows, ~20 to a track, thousands of tracks to a chamber
-and a few chambers to a level, so they are not independent: on one experiment the
-iid SE was 1.2-4.7x too small against track clustering and up to 20x against
-chamber clustering, and on planted windows the iid interval held a planted
-b_partner 5-62% of the time. With ``position`` given, each chamber gets its
-own intercept (fixed effects, fitted as the within-chamber transform), so
-``b_partner`` is the WITHIN-chamber association: a chamber whose growth and
-partner density are both high for another reason (its place on the chip, its
-loading) cannot make it. With ``track`` given, the SEs are cluster-robust
-(CR1) by track and the interval uses t(n_tracks - 1). Planted, that held
-0.93-0.97 on every scenario scored, chamber confounding and chamber-wide
-frame shocks included; clustering by chamber instead held 0.91-0.97 at 3-10x
-the width and 0.68 under the confound (planted-data validation).
-One chamber is the same model:
-its intercept is the only one. Without ``track`` the SEs are iid (the old,
-too-narrow interval) and ``se_method`` says so; the runner always passes both.
-Not covered: a window rate is a 5-frame mean regressed on its middle frame's
-partner, an errors-in-variables attenuation (~5% where partner wanders within
-a window; real partner is 0.83-0.98 within-track ICC), and mother/daughter
-tracks of one lineage are treated as independent clusters.
-
-**Call this PER SPLIT.** Splits are sequential media switches, not time
-slices, so a pooled fit mixes conditions and estimates a "partner effect"
-that belongs to none of them.
-
-Scaling: ``b_partner``/``b_own`` are per **0.1** density unit and ``b_depth``
-per **10 µm**, so the reported numbers sit inside the observed range rather
-than extrapolating across it.
-
-Rows with a non-finite value in any column are dropped — ``own_density`` and
-``partner_density`` are NaN where the proximity table could not measure them
-(never 0.0, which would be a real measurement), so this is the intended
-reading of "unmeasurable" and not a convenience.
-
-``intercept`` is the average chamber's: mean growth minus the slopes times the
-mean covariates (with one chamber, its own intercept). ``r_squared`` is the
-WITHIN-chamber R², the share of the variance around each chamber's mean that
-partner, own and depth explain (with one chamber, the ordinary R²).
-
-Returns a dict whose numeric entries are NaN when the fit is not identified
-(fewer rows than parameters, or a degenerate column). It never raises: a
-group that cannot be fitted is a row in the output table saying so, not a
-dead stage.
+``b_partner`` and ``b_own`` are per 0.1 density, ``b_depth`` per 10 µm.
+``intercept`` is the average chamber's, and ``r_squared`` the within-chamber R².
 
 **Args:**
 
@@ -208,7 +165,7 @@ dead stage.
 - `own_density`: The own-strain fraction within the distance (0-1), focal cell excluded; NaN = unmeasured. Reported per 0.1.
 - `depth_um`: Distance from the chamber opening in µm per row. Reported per 10 µm.
 - `position`: Each row's chamber (position) id for the fixed effects; ``None`` treats every row as one chamber.
-- `track`: Each row's track id for the cluster-robust SEs; ``None`` (or fewer than two tracks) gives iid SEs and a 1.96 interval. Every given column must have the same length, else no fit.
+- `track`: Each row's track id for the cluster-robust errors. ``None``, or fewer than two tracks, gives iid errors and a 1.96 interval.
 
 ### `_helpers.track_clustered_slope_p`
 

@@ -52,7 +52,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Results, colours and figures follow the fluorophore a channel holds, and the microscope's filter label does not say which one that is.
 
-**What it does.** The fluorophore each channel holds — your word, not the microscope's filter label. Leave it blank to use the sample sheet (the strain's fluorophore of that colour, e.g. `StrainB-mTomato` → `mTomato`). Type a name when the sheet can't tell: a channel with no name cannot be exported, and naming one ticks it.
+**What it does.** The fluorophore each channel holds, not the microscope's filter label. Blank takes it from the sample sheet (`StrainB-mTomato` → `mTomato`). Type a name when the sheet cannot tell: a channel with no name cannot be exported, and naming one ticks it.
 
 | Config key | Default |
 |---|---|
@@ -72,7 +72,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Makes dim channels easy to see when you open the exported TIFFs yourself. The image stages stretch each frame as they read it, so the masks are the same either way; leave it off to keep the camera's intensities in the TIFFs.
 
-**What it does.** Stretches each frame on its own during export (0.1–99.9 percentile; Phase on its centre third, then gamma 0.6). Exported fluorescence then no longer holds the camera's intensities, and frames cannot be compared. Off, the TIFFs keep the camera's counts and segmentation, stabilisation and denoising apply the same stretch as they read each frame, so masks are the same either way. Default off; changing it re-exports.
+**What it does.** Stretches each frame on its own during export (0.1–99.9 percentile; Phase on its centre third, then gamma 0.6). Exported fluorescence then loses the camera's intensities, and frames cannot be compared. Off (default), the TIFFs keep the camera's counts. Changing it re-exports.
 
 | Config key | Default |
 |---|---|
@@ -82,7 +82,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Some experiments measure how much a reporter is expressed instead of using colour to tell strains apart; this switches FriendChip from sorting cells by colour to measuring each cell's fluorescence.
 
-**What it does.** For one strain whose every cell carries the reporters. Phase is segmented and tracked; cells are **not** sorted into GFP and mCherry. Every channel, Phase included, is exported without the contrast stretch; the digitizer scaling still applies, so the TIFFs hold the camera's counts only at 16 bits. Each other selected channel is measured per cell as `intensity_mean_<channel>`, with a background from the gaps between cells, one from outside the chamber, and a local one per cell from the cell-free pixels around it. Changing it means re-exporting and re-running from segmentation.
+**What it does.** For one strain whose every cell carries the reporters. Phase is segmented and tracked, and cells are **not** sorted into GFP and mCherry. Each other channel is measured per cell (`intensity_mean_<channel>`) with its backgrounds. Every channel is exported unstretched. Changing it means re-exporting and re-running from segmentation.
 
 | Config key | Default |
 |---|---|
@@ -94,7 +94,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** A chip placed slightly off-axis shows its chambers tilted, and a rectangle cannot follow a tilted chamber: it either cuts the chamber or takes in the wall and the next chamber; depth from the opening is only right along a straight chamber.
 
-**What it does.** Turns the image by this many degrees (positive = counter-clockwise, at most 10 either way) about its centre, before the crop. The page shows the turned image, and the crop and stabilisation rectangles are drawn on it; every stage that crops (denoising, segmentation, lineage&rsquo;s intensities, optical flow, movies, data quality) turns each frame the same way first, in the same step as the stabilisation shift. The corners the turn leaves empty are black; a rectangle reaching into them is refused. One angle per exported image, shared by its chambers; **Apply to all images** sets every image at once. Written to `crop_stabilisation.image_rotation_deg`. 0 changes nothing. Turning interpolates between pixels, as the stabilisation shift already does, so it smooths intensities slightly; changing the angle later makes every stage from denoising and segmentation on run again.
+**What it does.** Turns the image about its centre before the crop, in degrees (positive = counter-clockwise, at most 10 either way; 0 = none). Draw the rectangles on the turned image. One reaching into an empty black corner is refused. Changing the angle later re-runs every stage from denoising and segmentation on.
 
 | Config key | Default |
 |---|---|
@@ -104,7 +104,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** When one field of view shows two chambers, one crop mixes them: depth, neighbour density and backgrounds would run across the wall between them.
 
-**What it does.** **Add chamber** cuts the image into chambers, each with its own crop and stabilisation rectangles, analysed as a position of its own. Chamber *k* of PosNN is the position PosNN-*kk* (Pos02&rsquo;s second chamber is Pos02-02), its folders and files named so, beside its image&rsquo;s in a sorted listing; the image itself is no longer analysed. The first press keeps the rectangles already drawn as chamber 1 and adds chamber 2 with the same stabilisation rectangle and a crop to draw; each later press adds the next chamber, up to 99. **Remove chamber** removes one; the other chambers keep their numbers, and with one chamber left the image is one position again, with that chamber&rsquo;s rectangles. Crops of one image&rsquo;s chambers may not overlap. Written as `source` in each chamber&rsquo;s `crop_stabilisation.positions` entry.
+**What it does.** **Add chamber** cuts the image into up to 99 chambers. Each has its own rectangles and is its own position, such as Pos02-02; the whole image is no longer analysed. Rectangles already drawn become chamber 1. **Remove chamber** keeps the other numbers. Their crops may not overlap.
 
 | Config key | Default |
 |---|---|
@@ -158,7 +158,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Experiments often change the medium partway through and cells behave differently in each period; splitting the timelapse keeps those periods from being averaged together.
 
-**What it does.** Named segments analysed separately. Each starts at a frame; a blank end runs to the frame before the next split, a typed end can leave a gap (e.g. baseline 1–26, starved 75–382). Frames outside every split are dropped. An end left blank stays blank after a save and follows the next split's start when that moves. A save says, beside the table, what it did to a row: a split starting outside the exported frames or with no name or start is not saved, an end below its start makes a one-frame split, and splits that overlap are named and saved as typed. Empty = one segment.
+**What it does.** Named segments, analysed separately (e.g. baseline 1–26, starved 75–382). A blank end runs to the frame before the next split. Frames outside every split are dropped. Empty = one segment. A row with no name or start, or starting outside the exported frames, is not saved.
 
 | Config key | Default |
 |---|---|
@@ -234,7 +234,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** For images too noisy for Omnipose to outline cells reliably. It changes the images the masks are drawn from, and the colour calls with them.
 
-**What it does.** Segment the denoised images instead of the raw TIFFs. Run denoising first. The identity rule then reads its red/green ratio from the denoised fluorescence, which is not quantitative (every method stretches each frame on its own; wavelet adds CLAHE), so strain calls stop being fluorescence measurements. Reporter readouts still read the raw TIFFs. With no denoised images at all, segmentation reads the raw TIFFs and the log says so; images denoised with another method or other settings are refused, so re-run denoising after changing them.
+**What it does.** Segment the denoised images. Run denoising first, and again after changing its method or settings: older images are refused. With none at all, the raw TIFFs are read. The identity rule then reads denoised fluorescence, which is not quantitative. Reporter readouts still read the raw TIFFs.
 
 | Config key | Default |
 |---|---|
@@ -244,7 +244,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Omnipose on fluorescence tends to split cells where two strains touch; outlining cells on Phase and then deciding each one's colour gives whole cells there.
 
-**What it does.** Phase is segmented (every cell), and the identity rule assigns each cell GFP or mCherry, or leaves an object it cannot call in neither. GFP's own Omnipose masks are never tracked (Omnipose on fluorescence fragments cells at the interface); under the Validated rule they are kept in `<GFP>_omnipose/` as evidence only. Default on; off = segment GFP directly (pre-2026).
+**What it does.** Phase is segmented, and the identity rule assigns each cell GFP or mCherry, or neither when it cannot tell. GFP's own Omnipose masks are never tracked; the Validated rule keeps them in `<GFP>_omnipose/` as evidence. Default on. Off = segment GFP directly.
 
 | Config key | Default |
 |---|---|
@@ -254,7 +254,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Taking the second strain's masks from the same Phase cells means a cell is counted in one channel at most, never in both.
 
-**What it does.** The red-family channel's masks (mCherry, or whatever you named it) = the Phase cells called that colour, plus objects Phase missed (only in frames with enough called cells). Omnipose's own masks stay in `<channel>_omnipose/`. Every Phase cell then sits in at most one channel (an unassigned object is in neither). Needs the GFP option. Default on. Off: that channel is tracked from Omnipose's own masks, boundary-cleaned in `<channel>/`, while an uncleaned copy in `<channel>_omnipose/` still feeds the GFP derivation.
+**What it does.** The red channel's masks are the Phase cells called that colour, plus objects Phase missed (only in frames with enough called cells). Omnipose's own masks stay in `<channel>_omnipose/`. Needs the GFP option. Default on. Off: the channel is tracked from Omnipose's own masks, boundary-cleaned.
 
 | Config key | Default |
 |---|---|
@@ -324,7 +324,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** The built-in model was trained on other people's images; one trained on yours may outline your cells better.
 
-**What it does.** The network that outlines cells in Phase. Blank = `bact_phase_omni`. Type another built-in (`bact_fluor_omni`, `worm_omni`, `worm_bact_omni`, `worm_high_res_omni`, `cyto2_omni`) or the path of a model file you trained with Omnipose; a relative path starts at the experiment folder. A name or path that does not exist is refused. Changing it, or retraining the file, re-segments.
+**What it does.** The network that outlines cells in Phase. Blank = `bact_phase_omni`. Type another built-in (`bact_fluor_omni`, `worm_omni`, `worm_bact_omni`, `worm_high_res_omni`, `cyto2_omni`) or the path of your own Omnipose model, from the experiment folder. An unknown one is refused. Changing it, or retraining the file, re-segments.
 
 | Config key | Default |
 |---|---|
@@ -354,7 +354,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Cells where the two strains meet are the hardest to assign to a strain, and this chooses how that call is made.
 
-**What it does.** How each Phase cell gets its channel. **Validated** (default): mCherry when the mCherry mask covers half the cell or its calibrated mCherry share exceeds the threshold, unless GFP's own masks cover it (half the cell, or 95% where both masks do); a small object under neither mask is unassigned, and so is one of any size whose calibrated mCherry share is between 0.5 and 0.9. **Mask coverage only**: mCherry when the mCherry mask covers more than 80% of the cell; misses unmasked interface cells. **Plane**: experimental, scored worse — don't compare it with other runs.
+**What it does.** **Validated** (default): mCherry when its mask covers half the cell or the cell's mCherry share passes the threshold, unless GFP's masks cover it. Unclear objects are unassigned. **Mask coverage only**: the mask must cover over 80%; misses unmasked interface cells. **Plane**: experimental, scored worse; not comparable with other runs.
 
 | Config key | Default |
 |---|---|
@@ -374,7 +374,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** A stray mask on a channel with no cells would otherwise add false objects; asking for a few confirmed cells first stops that, and marks when each strain is present.
 
-**What it does.** Every identity rule reads it. In a frame where fewer Phase cells than this are called a colour, no Omnipose object outside the Phase cells is admitted into that channel, so a false mask on an empty channel admits nothing; the cells already called keep their colour (under Plane they are unassigned instead). The strain's presence window runs from the first to the last frame where a 9-frame rolling median of that count reaches this number. Default 3.
+**What it does.** In a frame with fewer called cells of a colour than this, no object outside the Phase cells is admitted to that channel. The strain's presence window runs from the first to the last frame whose count (9-frame rolling median) reaches it. Every identity rule reads it. Default 3.
 
 | Config key | Default |
 |---|---|
@@ -384,7 +384,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** A cell the mCherry mask misses can still be clearly red in its own pixels; this sets how red it must be to count.
 
-**What it does.** Calibrated mCherry/(mCherry+GFP) above which a Phase cell the mCherry mask covers by less than half is called mCherry, unless GFP's own masks cover half of it. Under Validated, on a frame with GFP's own masks, a cell no mask covers whose share is between 0.5 and 0.9 is unassigned whatever this says, so at the default 0.75 such a cell is called mCherry only above 0.9. Under Plane, a cell clearing both floors is mCherry above it and GFP below 1 − it. 0–1; default 0.75.
+**What it does.** The calibrated share mCherry/(mCherry+GFP) above which a cell is called mCherry when the mCherry mask covers less than half of it. Under Validated, a cell no mask covers is unassigned between 0.5 and 0.9, whatever this says. 0–1; default 0.75.
 
 | Config key | Default |
 |---|---|
@@ -406,7 +406,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Cells move between frames; this bounds how far a cell may move and still be the same cell, so neighbours are not linked by mistake.
 
-**What it does.** Farthest a cell that overlaps nothing in the next frame may move and still be linked to a cell there. Cells whose masks overlap are linked first, at any distance. px; default 50. A pixel value tuned on images at 0.13 µm per pixel: it is not scaled by the pixel size.
+**What it does.** Farthest a cell that overlaps nothing in the next frame may move and still be linked to a cell there. Cells whose masks overlap are linked first, at any distance. px; default 50. Tuned on images at 0.13 µm per pixel and not scaled by the pixel size.
 
 | Config key | Default |
 |---|---|
@@ -568,7 +568,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** A position with a handful of cells gives an unreliable average yet counts as much as a full one; leaving it out of the comparisons keeps them fair.
 
-**What it does.** A position & channel with fewer cells than this (median per frame) keeps its rows but is left out — and named — in every level statistic. In a split named under Dose applied in splits, a prototroph and an auxotroph sharing a position leave together when either is below it. Default 20; **0** = off.
+**What it does.** A position and channel with fewer cells than this (median per frame) keeps its rows but leaves every level statistic, and is named. In a dose split, a prototroph and an auxotroph sharing a position leave together when either is below it. Default 20; **0** = off.
 
 | Config key | Default |
 |---|---|
@@ -588,7 +588,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** A fluorescence problem at one position, such as a stray glow, can spoil its reporter readings while its growth is fine; this drops only the readings.
 
-**What it does.** Only with **Fluorescence is expression**. One `Pos02: reason` per line. The position's reporter readout (each reporter minus either background, and its promoter activity) leaves every pooled reporter statistic, level summary and per-level reporter figure, which name it with the reason. Its growth, its tracks and every other output stay, and its own reporter rows stay, flagged. For a fluorescence-only defect, such as a glow over one field, that leaves Phase and growth fine. Re-run the reporter analyses after changing it.
+**What it does.** Only with **Fluorescence is expression**. One `Pos02: reason` per line. The position leaves every pooled reporter statistic and figure, which name it with the reason. Its growth, tracks and own reporter rows stay. For a fluorescence-only defect, such as a glow. Re-run the reporter analyses after changing it.
 
 | Config key | Default |
 |---|---|
@@ -598,7 +598,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** To analyse only the periods you are interested in, which saves time on a long experiment.
 
-**What it does.** Split names to analyse, comma-separated (for example `starvedDrug`). Blank = every split. Also narrows the proximity and depth stages, which read this list; the time series and the radius sweep have their own Restrict to splits. Single-cell analysis, data quality, the interaction model and lineage selection read every split whatever it says. Re-run the analyses after changing it.
+**What it does.** Split names to analyse, comma-separated (for example `starvedDrug`). Blank = every split. Proximity and depth read this list too. The time series and radius sweep have their own. Single-cell analysis, data quality, the interaction model and lineage selection read every split. Re-run the analyses after changing it.
 
 | Config key | Default |
 |---|---|
@@ -716,7 +716,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Growth rates vary a lot between experiments; this chooses between each movie's own brightness range, for contrast, and a fixed one, so movies can be compared.
 
-**What it does.** How growth rate maps to brightness in growth and radius movies. **Hybrid** (default): each channel's 5–95 percentile, clamped to 0–0.7 h⁻¹. **Percentile**: unclamped, best contrast. **Absolute**: Range low/high read as a fixed h⁻¹ window, comparable across movies; switching mode keeps the 5–95 percentile range, and while Range is still 5–95 the window is 0–0.7 h⁻¹ (the log and a line under the fields say so). The hint beside Range low/high names the unit the chosen mode reads them in. The four boxes take −10 to 100, which covers both units; a value outside is saved at the nearest end, and the page says so. **Legacy**: pre-2026-09 renders (too dark for current rates).
+**What it does.** How growth maps to brightness in the growth and radius movies. **Hybrid** (default): each channel's 5–95 percentile, within 0–0.7 h⁻¹. **Percentile**: the same without that limit. **Absolute**: Range low/high as h⁻¹, comparable across movies; while it is still 5–95, 0–0.7 h⁻¹ is used. **Legacy**: pre-2026-09 renders.
 
 | Config key | Default |
 |---|---|
@@ -758,7 +758,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** How strong the evidence must be before two groups are called different.
 
-**What it does.** Significance level of the pairwise tests: the `reject` column of Tukey, Dunn and Dunnett, and so the letters built from Tukey. The ANOVA and Kruskal–Wallis tables report p with no cut. Figure stars use fixed cut-offs (0.05 / 0.01 / 0.001). Any value between 0 and 1, kept as typed. Default 0.05.
+**What it does.** Significance level of the pairwise tests: the `reject` column of Tukey, Dunn and Dunnett, and the letters built from Tukey. ANOVA and Kruskal–Wallis report p alone. Figure stars use fixed cut-offs (0.05 / 0.01 / 0.001). Between 0 and 1; default 0.05.
 
 | Config key | Default |
 |---|---|
@@ -828,7 +828,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** A crop rarely reaches the chamber's opening exactly, so the true depth is needed to measure each cell's distance from the opening.
 
-**What it does.** Nominal chamber depth, in µm (default 60). It sets the depth axis and anchors every depth at the closed end: the part of the chamber the crop leaves out at the opening is added back from this number, so depth 0 is the true opening. That assumes each crop reaches the closed end wall; a crop that stops short places its cells too deep by the gap. It also sizes the crop box a Crop/Stab click seeds.
+**What it does.** Nominal chamber depth, in µm (default 60). Depth 0 is the true opening: this number, counted from the closed end, adds back what the crop leaves out. A crop that stops short of the closed end places its cells too deep. It also sizes the seeded crop box.
 
 | Config key | Default |
 |---|---|
@@ -858,7 +858,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Once cells start leaving the image, lineages are cut off and the estimate is biased, so the analysis stops before then.
 
-**What it does.** Edge band, in µm (default 5). The window ends at the last frame before more than 1% of a frame's cells have their centroid this close to an edge. A colony whose cells reach the edge within its first 10 frames fills the field and is reported not applicable. At 0 or below the boundary cannot be tested, and every group is reported not applicable.
+**What it does.** Edge band, in µm (default 5). The window ends before the first frame with more than 1% of its cells this close to an edge. A colony that reaches the edge within its first 10 frames is reported not applicable. At 0 or below, every group is.
 
 | Config key | Default |
 |---|---|
@@ -868,7 +868,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** To stop the analysis earlier than the edge rule would, for example before a medium change.
 
-**What it does.** An absolute frame number that caps where each colony's window ends: the earlier of this frame and the end found from the boundary margin. Blank (default) = the boundary margin alone. It can shorten a window, never lengthen one, and never makes a not-applicable colony applicable. An end that falls in a gap snaps back to the frame before it. It applies to every split, so a split that starts after it is left empty.
+**What it does.** The last frame, by its absolute number, that a colony's window may reach. Blank (default) = the boundary margin alone. It can shorten a window, never lengthen one. It applies to every split, so a split that starts after it is left empty.
 
 | Config key | Default |
 |---|---|
@@ -970,7 +970,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Defines what counts as near the other strain, so the cells close to it can be analysed apart from the rest of the chamber.
 
-**What it does.** Distances (µm) at which proximity is measured. Each one gets an `interface_both_<R>um` growth scope (and `interface_<R>um` when the sample sheet declares a prototroph and an auxotroph), a proximity column and a radius bundle. A new distance needs its own cut in Interface threshold (or one number there), or the save is refused. Default **5, 10, 15**. Blank = whole chamber only.
+**What it does.** Distances (µm) at which proximity is measured. Each gets an `interface_both_<R>um` scope, and `interface_<R>um` when the sample sheet declares a prototroph and an auxotroph. A new distance needs its own Interface threshold, or the save is refused. Default **5, 10, 15**. Blank = whole chamber only.
 
 | Config key | Default |
 |---|---|
@@ -980,7 +980,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Separates cells at the boundary between the strains from cells inside a patch of their own, so the two can be analysed apart.
 
-**What it does.** A cell-frame is **at the interface** when the partner covers at least this share of its circle. One cut per distance (default `5: 0.1, 10: 0.2, 15: 0.3`), keeping roughly the closest quarter of cells; one number = the same cut everywhere. `interface_<R>um` applies it to the auxotroph only; `interface_both_<R>um` to both strains.
+**What it does.** A cell-frame is **at the interface** when the partner covers at least this share of its circle. One cut per distance (default `5: 0.1, 10: 0.2, 15: 0.3`), or one number for all. `interface_<R>um` applies it to the auxotroph only; `interface_both_<R>um` to both strains.
 
 | Config key | Default |
 |---|---|
@@ -1060,7 +1060,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Bounds the distances the model tries for how far a neighbour's influence on growth reaches, so the fit stays among plausible values.
 
-**What it does.** Scan range for ℓ<sub>s</sub>, µm (default 1–50). The refine that follows may move ℓ<sub>s</sub> from half the lower end to twice the upper end; a fit at either end of that box is flagged *pinned* (not identifiable) — widen the range if many land there. An upper end not above the lower one is replaced by ten times the lower.
+**What it does.** Scan range for ℓ<sub>s</sub>, µm (default 1–50). The final fit may go from half the lower end to twice the upper. A fit at either limit is flagged *pinned* (not identifiable): widen the range if many are. An upper end not above the lower becomes ten times the lower.
 
 | Config key | Default |
 |---|---|
@@ -1085,7 +1085,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Running each job in a process of its own means a crash or a memory failure costs one job, not the whole run; the other modes help when tracing a problem.
 
-**What it does.** How a stage's job loop runs. **Native** (default): spawned workers, one job each, so a crash costs one job and an out-of-memory kill is named. Thread, process and serial are for debugging; thread and serial also run segmentation and tracking on the CPU, much slower. Export and the growth movie renderers use threads whatever this says. An unrecognised value runs native and the log says so.
+**What it does.** How a stage runs its jobs. **Native** (default): one worker per job, so a crash costs one job and an out-of-memory kill is named. Thread, process and serial are for debugging. Thread and serial also run segmentation and tracking on the CPU, much slower. An unrecognised value runs native.
 
 | Config key | Default |
 |---|---|
@@ -1095,7 +1095,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Several positions at once on a GPU run faster, until the card runs out of memory; this caps how many.
 
-**What it does.** Ceiling on jobs run at once on each GPU (default 6; it takes 1 to 64, and a 0 is saved as 6), not on the number of cards: several jobs share one card. The count run is sized to free VRAM, cores and RAM. Lineage uses this one; segmentation and tracking can each set their own, and tracking sets 12 of its own unless that is set to 0. Choose the cards used with `CUDA_VISIBLE_DEVICES`.
+**What it does.** Most jobs at once on each GPU (default 6, from 1 to 64; a 0 is saved as 6). Free VRAM, cores and RAM can lower the count. Segmentation and tracking can set their own; tracking's is 12 unless set to 0. Choose the cards with `CUDA_VISIBLE_DEVICES`.
 
 | Config key | Default |
 |---|---|
@@ -1306,7 +1306,7 @@ This control writes no config key.
 
 **Why it is here.** A dark band suits watching on screen; a white one suits print.
 
-**What it does.** On (default): the band around the image, which carries the header and the frame number, is black with light text. Off: white with dark text, for print. The image is drawn the same either way, so the preview does not change. An empty multipanel slot takes the band's colour; a panel with no image at a frame keeps a black image area.
+**What it does.** On (default): the band around the image, with the header and the frame number, is black with light text. Off: white with dark text, for print. The image is the same either way, so the preview does not change.
 
 | Config key | Default |
 |---|---|
@@ -1338,7 +1338,7 @@ This control writes no config key.
 
 **Why it is here.** A viewer needs to know which medium the cells are in at each moment, which the analysis splits do not always say.
 
-**What it does.** The condition shown on each frame. Give each its start frame; it runs until the next. Separate from the analysis splits. Empty = use the splits. Single-cell analysis also reads these start frames, and only these, as the medium switches (size homeostasis leaves out cycles born within 3 h of one), so changing them changes its results.
+**What it does.** The condition shown on each frame. Each runs from its start frame until the next. Empty = the analysis splits. Single-cell analysis reads these start frames as the medium switches (size homeostasis leaves out cycles born within 3 h of one), so changing them changes its results.
 
 | Config key | Default |
 |---|---|
@@ -1358,7 +1358,7 @@ This control writes no config key.
 
 **Why it is here.** To render only part of the experiment, which is quicker and gives a shorter movie.
 
-**What it does.** First and last frame number, inclusive, by the number in the TIFF filenames. A blank start is the first frame and a blank end the last, so the end you give is kept; both blank spans every frame. A start below 1, or an end below the start, is refused with the reason. Read only with the condition label off, and only from a TIFF source (a raw-file source has its own frame range). A range that misses the acquisition writes no movie, and the run says so.
+**What it does.** First and last frame number, inclusive, as in the TIFF filenames. Blank = first, or last. A start below 1, or an end below the start, is refused. Read only with the condition label off and from a TIFF source. A range outside the acquisition writes no movie.
 
 | Config key | Default |
 |---|---|
@@ -1490,7 +1490,7 @@ This control writes no config key.
 
 **Why it is here.** Keeps the edges of the image, where cells are cut off by the frame, out of the measurement.
 
-**What it does.** Pixels trimmed from each edge of the frame to make the analysed area (multi mode, or single mode with no valid ROI); a typed ROI is used as given. 0–200. Default 30. A pixel value tuned on images at 0.13 µm per pixel: it is not scaled by the pixel size.
+**What it does.** Pixels trimmed from each edge of the frame to make the analysed area (multi mode, or single mode with no valid ROI). A typed ROI is used as given. 0–200; default 30. Tuned on images at 0.13 µm per pixel and not scaled by the pixel size.
 
 | Config key | Default |
 |---|---|
@@ -1500,7 +1500,7 @@ This control writes no config key.
 
 **Why it is here.** Cells leave the chamber through its opening; counting them a little way inside measures that loss more accurately than at the edge.
 
-**What it does.** Where biomass is counted as leaving, as a fraction of the analysed ROI's height (after the margin) in from the opening. 0 = the ROI edge. Default 0.30, range 0–0.45; below ~0.2 the rate is underestimated. Used in both modes, and only where the crop and stabilisation rectangles show which side the opening is on; elsewhere flux is counted across all four edges.
+**What it does.** Where biomass is counted as leaving: a fraction of the analysed height, in from the opening. Default 0.30, range 0–0.45; 0 = the edge. Below about 0.2 the rate is underestimated. Where the rectangles do not show which side the opening is on, flux is counted across all four edges.
 
 | Config key | Default |
 |---|---|
@@ -1532,7 +1532,7 @@ This control writes no config key.
 
 **Why it is here.** Keeps each experiment's messages in a thread of their own, so several runs do not mix in one chat.
 
-**What it does.** One forum topic per experiment, so each run's messages stay together (on by default). Works in a private chat once topic mode is on for the bot (BotFather), or in a supergroup with Topics where the bot has the *Manage Topics* right. Elsewhere messages go to the chat itself; `friendchip notify test` says so.
+**What it does.** One forum topic per experiment (on by default). Needs topic mode on for the bot (BotFather) in a private chat, or a supergroup with Topics where the bot has the *Manage Topics* right. Elsewhere messages go to the chat itself; `friendchip notify test` says so.
 
 | Config key | Default |
 |---|---|
@@ -1642,7 +1642,7 @@ This control writes no config key.
 
 **Why it is here.** Encrypts the connection to the relay so the login and the mail are not sent in the clear; only a relay that cannot encrypt needs it off.
 
-**What it does.** Upgrade the SMTP connection to TLS with STARTTLS (on by default, for port 587). Ignored on port 465, which is TLS from the start, and by the sendmail transport. Off is honoured as written; a plain relay on port 25 that does not offer STARTTLS needs it off, or the send fails.
+**What it does.** Upgrade the SMTP connection to TLS with STARTTLS (on by default, for port 587). Port 465, which is TLS from the start, and the sendmail transport ignore it. A plain relay on port 25 that does not offer STARTTLS needs it off, or the send fails.
 
 | Config key | Default |
 |---|---|
@@ -1732,7 +1732,7 @@ This control writes no config key.
 
 **Why it is here.** A relay rejects a mail over its size limit outright, summary and all; this keeps each mail under the limit by leaving figures out.
 
-**What it does.** The largest a whole mail may be, in MiB, as sent: headers, text and the figures, which grow by about a third when encoded. Relays often cap a message at 10–25 MB, so set it a little under yours. Figures that do not fit are listed by path instead; the summary is always sent.
+**What it does.** The largest a whole mail may be, in MiB, as sent: figures grow by about a third when encoded. Relays often cap a message at 10–25 MB, so set it a little under yours. Figures that do not fit are listed by path. The summary is always sent.
 
 | Config key | Default |
 |---|---|

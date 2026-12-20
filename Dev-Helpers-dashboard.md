@@ -1,46 +1,27 @@
 # Developer reference: `_helpers.dashboard`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
-Live terminal dashboard for ``run_jobs_parallel`` (Applet sync Feature 4).
+Live terminal dashboard for ``run_jobs_parallel``.
 
-A rich ``Live`` overlay that shows, during a parallel per-job loop, an overall
-progress bar (M/N + elapsed), a compact per-job status list, and a rolling event
-tail — driven entirely from the **main-thread** ``on_result`` / progress path
-(``run_jobs_parallel`` reports job completion there, never from inside a worker).
+It shows an overall bar, a row per job and the latest events, updated from the main
+thread.
 
-Design contract (all enforced here so the caller stays trivial):
+* It never affects the work. Every method handles its own errors, and a broken dashboard
+  falls back to the plain log.
+* It draws only on a real terminal, unless ``FRIENDCHIP_PROGRESS`` says otherwise
+  (``make_dashboard``).
+* It never reaches a browser. The webapp runs stages in a thread of its own process and
+  reads the state through ``active_snapshot(owner)``.
+* Log lines print above it, and the log file keeps everything.
+* A console has one live display. The dashboard suspends the CLI's spinner and restores
+  it. Of two stages at once, only the first draws.
 
-* **Purely cosmetic — never affects execution.** Every method swallows its own
-  errors; a broken dashboard degrades to the plain log path and the job loop runs
-  to completion regardless. The caller wires it and ignores whether it worked.
-* **Degrades off a real terminal.** ``make_dashboard`` returns ``None`` unless the
-  mode allows it (``FRIENDCHIP_PROGRESS`` / explicit) *and* it is the main process
-  *and* (in ``auto``) stdout is a real TTY. Under SLURM batch, an SSH pipe, or a
-  nohup/systemd launch it is off and behaviour is unchanged.
-* **This is a *terminal* overlay — it never reaches a browser.** The webapp runs
-  stages in a daemon *thread* of the Flask process (not a subprocess) and does not
-  redirect stdout, so a run started from the browser renders into the shell that
-  launched the server, while the browser gets only the SSE log. Two stages started
-  concurrently there (movies + bio2tiff) each build a dashboard; rich allows one
-  ``Live`` per console, so only the first paints and the second tracks silently,
-  which is all its browser bar needs (``active_snapshot(owner)``).
-* **Never loses log history.** It renders on the shared ``friendchip.ui.console``
-  console, so ``console.log`` lines the runners emit still print *above* the live
-  region (rich routes them there) and the file log keeps its full stream.
-* **One live display.** The CLI already runs a ``Progress`` spinner around each
-  stage; rich allows a single active ``Live`` per console, so the dashboard
-  suspends that outer live on enter and restores it on exit.
-
-``on_result`` is completion-granularity, so a job's terminal states are still
-pending → done / failed. On top of that, a running job can stream *intra-job*
-progress: a worker calls :func:`report_job_progress` and the row grows a live
-``k/N`` bar. The transport is one tiny counter file per job in a temp dir —
-deliberately not a scheduler-native queue, because a file works identically on all
-four backends (native / process / thread / serial) and for the raw-pool runners
-(``bio2tiff``) that never touch ``run_jobs_parallel``.
+A worker calls :func:`report_job_progress` to fill its row's ``k/N`` bar. This goes
+through a small counter file per job, which works on every backend and in ``bio2tiff``'s
+own pool.
 
 ### `_helpers.LiveDashboard`
 
@@ -189,7 +170,7 @@ headless consumer registered and no TTY it tracks silently.
 
 - `jobs`: The jobs about to be dispatched, one row each, labelled as the dispatcher labels them; an empty list gives ``None``.
 - `title`: The dashboard's heading.
-- `mode`: ``"auto"`` (draw only on a real terminal), ``"on"`` (draw even without a terminal, unless another dashboard is already painting), ``"off"`` / ``"plain"`` (never draw; a headless consumer still gets data). ``None`` or blank reads ``FRIENDCHIP_PROGRESS``, else ``"auto"``; an unknown value warns and is ``"auto"``.
+- `mode`: ``"auto"`` (draw only on a real terminal), ``"on"``, or ``"off"`` / ``"plain"`` (never draw; a headless reader still gets data). Blank reads ``FRIENDCHIP_PROGRESS``; unknown warns.
 
 ### `_helpers.report_job_progress`
 

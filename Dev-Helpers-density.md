@@ -1,40 +1,29 @@
 # Developer reference: `_helpers.density`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
-Partner and own-channel density around a cell — the ONE implementation.
+Partner and own-channel density around a cell: the one implementation.
 
-Every proximity number FriendChip reports is a disk occupancy read at a cell's
-centroid: the share of the in-frame disk of radius R that the partner channel's
-mask (``partner``) or the cell's own channel minus the cell itself (``own``)
-covers. Two runners used to compute it their own way: one truncated
-the centroid and excluded the focal cell, the other rounded it and included the
-cell, from different input tables. This module fixes each of those choices once:
+Every proximity number is the share of a disk of radius R, centred on a cell, that a
+mask covers: the partner channel's (``partner``), or the cell's own channel without the
+cell itself (``own``). The definition:
 
-* **Centroid**: ``np.rint`` of the table's ``x``/``y`` (:func:`centroid_pixels`).
-* **Denominator**: the disk's IN-FRAME pixels (a disk clipped by the frame edge
-  divides by what it can see, never by πR²), inside the CHAMBER: a crop drawn
-  with a margin past a wall holds background there, and every count and area
-  leaves out the chamber's window (`back_wall.chamber_window`). A
-  window of all 0 is the whole frame, the rule before the walls were measured,
-  so a chamber with no measured margin measures exactly as before; a record
-  names the window only where it clips.
-* **Own density excludes the focal cell** (Applet parity: its ``--exclude_self``
-  is ``store_true`` with default ``True``). The focal cell's pixels inside the
-  disk are subtracted by LABEL, so the own mask must be a label image whose ids
-  are the ones the caller passes — ``tracking_strack.h5``'s ``labels`` carry
-  ``track_output_strack.csv``'s ``trackID`` (checked on one position of one
-  experiment: every row's id is present in its frame, 99.94 % of centroids land
-  on it); a post-gate table must pass ``label_stack_ids``.
-* **Partner density never contains the cell** — it is read on the other channel.
+* **Centre**: the table's ``x``/``y``, rounded with ``np.rint``
+  (:func:`centroid_pixels`).
+* **Denominator**: the disk's pixels inside the frame and the chamber, never πR². Pixels
+  past a measured wall are left out (`back_wall.chamber_window`).
+* **Own density leaves the cell out**, by label. The own mask must therefore be a label
+  image whose ids the caller passes: ``tracking_strack.h5``'s ``labels`` carry
+  ``track_output_strack.csv``'s ``trackID``. A table from after the jump gate passes
+  ``label_stack_ids``.
 
-Counts are exact int64 (:class:`DiskSampler`: row prefix sums gathered at the
-cells, no dense field). Callers divide; :func:`density_fractions` is the float64 door.
+:class:`DiskSampler` gives exact integer counts, and :func:`density_fractions` divides
+them.
 
-``DENSITY_DEFINITION`` names this contract. Anything that caches a density
-fingerprints it, so a change here invalidates every stored value.
+``DENSITY_DEFINITION`` names this definition. Anything that stores a density records it,
+so a change here makes every stored value out of date.
 
 ### `_helpers.ChamberFrame`
 
@@ -81,7 +70,7 @@ A handle that prefix-sums *mask* once and serves every radius from it.
 **Args:**
 
 - `mask`: The frame's mask or label image (non-zero = occupied).
-- `window`: Pixels past the chamber's walls to leave out, ``(top, bottom, left, right)`` (`back_wall.chamber_window`); all 0 is the whole frame. Required, so no caller forgets the walls.
+- `window`: Pixels past the chamber's walls to leave out, ``(top, bottom, left, right)`` (`back_wall.chamber_window`). All 0 is the whole frame. Required.
 
 ### `_helpers.FrameDiskSampler`
 
@@ -256,7 +245,7 @@ point spelled ``p`` so the token is a safe path and column component. The
 
 **Args:**
 
-- `radius_um`: The distance in µm; must be finite and positive (else ``ValueError``). Rounded to 6 decimals, then spelled with ``:g``, so at most 6 significant digits (7.123456 gives ``7p12346um``).
+- `radius_um`: The distance in µm, finite and positive (else ``ValueError``). At most 6 significant digits are spelled (7.123456 gives ``7p12346um``).
 
 ### `_helpers.interface_verdicts`
 
@@ -270,20 +259,20 @@ def interface_verdicts(
 
 ``{distance: {(trackID, frame): at the interface}}`` from the proximity table.
 
-The one interface definition (decision 6): a cell-frame is AT the
-interface at R when ``partner_fraction_<R>um >= threshold``; an unmeasurable
-one (NaN) is not. *threshold* is the per-distance mapping `interface_thresholds`
-resolves (one number = the same cut everywhere). Keyed by the table's ids — the label stack's, i.e. the
-pre-gate ``track_output_strack.csv`` ids — so a post-gate consumer looks a
-segment up through ``rekey_by_source_track``. None when the ``proximity``
-stage has not written this lineage directory's table; a distance the table
-does not carry is absent from the result.
+The one interface definition: a cell-frame is at the interface at R when
+``partner_fraction_<R>um >= threshold``. One that could not be measured (NaN) is
+not.
 
-On a split cut out of a whole-movie tree the table is the movie's, and only
-the cell-frames inside the cut's window are judged, so a caller counting the
-verdicts (the share the cut kept) counts the split's own frames, never the
-whole movie's; a cut with no recorded window is refused
-(`window_planes`).
+The keys are the label stack's ids, as in ``track_output_strack.csv`` before the
+jump gate. A table from after the gate looks a segment up through
+``rekey_by_source_track``.
+
+None when the ``proximity`` stage has not written this directory's table. A distance
+that the table lacks is absent from the result.
+
+On a split cut out of a whole-movie tree the table is the movie's. Only the
+cell-frames inside the cut's window are judged, so counts of the verdicts are the
+split's own.
 
 **Args:**
 

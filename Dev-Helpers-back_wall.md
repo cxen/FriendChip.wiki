@@ -1,43 +1,26 @@
 # Developer reference: `_helpers.back_wall`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
-Where a chamber's back wall sits inside its crop.
+Where a chamber's walls sit inside its crop.
 
-Depth is measured from the true chamber opening (`scope._opening_depth_um`):
-the depth inside the crop plus ``chamber_depth − crop_height``, which assumed the
-crop's closed edge IS the back wall. A crop drawn with a background buffer past
-the wall, to keep the cells against it, put every depth that buffer too close to
-the opening. This module measures the buffer from the images and records it.
+Depth is measured from the chamber's opening, placed ``chamber_depth`` from the back
+wall. A crop drawn past that wall would move every depth toward the opening, so the
+margin is measured from the images.
 
-The measurement: stabilised Phase frames spread over the movie, the crop widened
-along the chamber axis, the per-row texture (mean absolute pixel difference over
-the crop's central half of columns) taken as its median over the frames. Inside
-the chamber the cells make texture; past the wall the substrate is flat. Walking
-in from the substrate, the wall is the first row where the texture rises through
-the midpoint between the substrate's level and the chamber interior's, to a
-fraction of a pixel.
+**Measurement**, on stabilised Phase frames across the movie. Cells make texture, and
+the substrate past the wall is flat. The wall is the first row, coming in from the
+substrate, where the texture rises through the midpoint of the two. Without enough
+contrast (`BACK_WALL_MIN_CONTRAST`), or past `BACK_WALL_MAX_PX`, the wall is unmeasured:
+the margin is 0, and the record says why.
 
-A chamber whose texture does not stand above the substrate's by
-`BACK_WALL_MIN_CONTRAST` (an empty chamber), or whose reading falls outside the
-window or past `BACK_WALL_MAX_PX`, is UNMEASURED: its buffer is 0, the crop's
-closed edge taken as the wall as before, and the record says why.
+The side walls are read the same way. `chamber_window` gives the pixels past
+the walls that density disks leave out, never at the opening.
 
-The two side walls are read the same way across the columns, over the back half
-of the crop's rows (a chamber empties from the mouth), and recorded beside the back
-wall. A crop drawn with a margin past a wall holds background there, which
-a density disk would count as empty chamber; `chamber_window` gives the whole pixels
-of the crop past the back and side walls that the density disks leave out. Only a
-measured margin past the wall clips: a crop that stops inside the cell layer
-(a negative reading) clips nothing, as before. The opening side is never clipped.
-
-`measure_back_walls` measures, on a stage's run path, and records the reading in
-``Tiff/<PosNN>/meta/back_wall.json`` (a chamber's under its own name, as the
-stabilisation shifts are), keyed by the crop and stabilisation rectangles, the turn
-and the method: a redrawn crop re-measures. `chamber_anchor` and `chamber_window`
-only read it.
+`measure_back_walls` writes ``Tiff/<PosNN>/meta/back_wall.json``, and a redrawn crop is
+measured again. `chamber_anchor` and `chamber_window` only read it.
 
 ### `_helpers.BACK_WALL_MAX_PX`
 

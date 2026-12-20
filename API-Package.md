@@ -1,6 +1,6 @@
 # API: Top-level modules
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.batch`](#friendchipbatch)
 - [`friendchip.inspect`](#friendchipinspect)
@@ -12,7 +12,7 @@
 
 ## `friendchip.batch`
 
-``friendchip batch`` — run one stage (or the pipeline) over many experiments, one at a time.
+``friendchip batch``: run one stage, or the pipeline, over many experiments, one at a time.
 
 ### `batch.PIPELINE`
 
@@ -70,7 +70,7 @@ a list with a typo must fail before the first hour of work, not after it.
 
 **Args:**
 
-- `path`: The experiment-list text file (``~`` is expanded). Each listed directory must exist and hold a ``friendchip_config.json``; any that does not, or a list naming no experiment, raises ``ValueError``.
+- `path`: The experiment-list text file (``~`` is expanded). Raises ``ValueError`` when it names no experiment, or a directory without a ``friendchip_config.json``.
 
 ### `batch.stage_plan`
 
@@ -107,7 +107,7 @@ be said and None is returned.
 
 **Args:**
 
-- `config_path`: The experiment's config file. Matched both literally and by its resolved real path; the calling process and its ancestors are never matched, nor is a ``friendchip batch``, ``cleanup`` or ``notify`` process (none of them is a run).
+- `config_path`: The experiment's config file, matched as given and by its real path. The calling process, its ancestors, and ``batch``, ``cleanup`` and ``notify`` are never matched.
 
 ### `batch.BatchOutcome`
 
@@ -181,10 +181,10 @@ refresh landed; 1 otherwise.
 - `force`: Re-run a stage whose report is already ``ok``.
 - `log_path`: A file every log line is appended to as well as printed; None prints only.
 - `skip_movies`: Leave the movie stages out of ``pipeline``.
-- `study_root`: A studies root; when set, the registries are synced at the end and, in each study holding an experiment whose every stage ended ok or partial, the outputs ``study status`` does not call current are rebuilt (see ``refresh_studies``). None refreshes nothing.
+- `study_root`: A studies root. When set, the registries are synced at the end and outputs that are no longer current are rebuilt (``refresh_studies``). None refreshes nothing.
 - `study_instruments`: The instrument roots ``study sync`` scans; None reads them from the registries under ``study_root``.
 - `runner`: ``runner(argv, cwd)`` runs one command and returns its exit code; None uses ``subprocess.run``.
-- `is_live`: Returns the pid of a run already holding a config, else None. When one is found the batch waits for it to exit, then skips the stage if its report now reads ok or partial, and runs it otherwise.
+- `is_live`: Returns the pid of a run holding a config, else None. The batch waits for it, then skips a stage that reads ok or partial.
 - `sleep`: Called with ``poll_s`` while waiting on a live run.
 - `poll_s`: Seconds between liveness checks while waiting.
 
@@ -267,9 +267,9 @@ Inspect a ``.lif`` or ``.nd2`` microscopy file and return a metadata dict.
 - `path`: Absolute path to the microscopy file.
 - `position`: 1-based scene/position index for a deep metadata dump. When ``None`` only the summary (all scenes) is returned.
 - `full_xml`: Include the full OME-XML string rather than a 2 000-character preview.
-- `engine`: ``"auto"`` reads an ND2 file with both the nd2 library (``nd2_backend``) and bioio, and any other file with bioio. ``"bioio"`` forces the bioio reader only. ``"nd2"`` uses the nd2 library directly (ND2 files only; position deep-inspect is not supported with this engine).
+- `engine`: ``"auto"`` reads ND2 files with the nd2 library and bioio, other files with bioio. ``"bioio"`` or ``"nd2"`` forces one; ``"nd2"`` cannot deep-inspect positions.
 - `nd2_search_window`: Initial ``search_window`` for ``nd2.ND2File``.
-- `nd2_retries`: How many times to retry opening with a wider ``search_window`` (x10, then x100 the initial one); at most 2 take effect, and 0 still makes one attempt.
+- `nd2_retries`: How often to retry with a wider ``search_window`` (x10, then x100). At most 2 take effect; 0 still makes one attempt.
 - `tail_bytes`: Bytes read from the end of file for ND2 footer diagnostics.
 
 **Returns:** JSON-serialisable metadata dict.  Never raises — errors are returned inside the dict under the ``"error"`` key.
@@ -494,8 +494,8 @@ to report rather than delete.
 
 **Args:**
 
-- `src`: The directory to move; each file is removed from it once it is at the destination (one skipped there as newer included), and the emptied tree is removed after a successful real run.
-- `dst`: The destination directory; a file already there and newer, or of the same size and mtime, is skipped (``--update``), yet its ``src`` copy is still removed.
+- `src`: The directory to move. Each file is removed once it is at the destination, or was skipped there as newer, and then the empty tree.
+- `dst`: The destination directory. A file there that is newer, or has the same size and mtime, is kept; its ``src`` copy is still removed.
 - `include`: rclone ``--include`` filter patterns, relative to ``src``; None or empty transfers the whole tree.
 - `progress_cb`: Called as ``(bytes_done, bytes_total, message)`` on each rclone stats line; ``bytes_total`` is 0 while rclone is still scanning, meaning unknown. None reports nothing.
 - `dry_run`: Pass ``--dry-run``: rclone reports what it would transfer and changes nothing. Nothing is removed from ``src``.
@@ -558,7 +558,7 @@ z-scored row-mean intensity — the chip's cross-section, illumination removed.
 
 **Args:**
 
-- `frame`: One raw frame, rows × columns. Extra dimensions are reduced first: a trailing axis of length 4 or less (colour channels) keeps its first plane, otherwise a leading axis is squeezed.
+- `frame`: One raw frame, rows × columns. Of colour channels (a last axis of 4 or less) the first is used; other extra axes are squeezed.
 
 ### `roi_template.build_template`
 
@@ -577,7 +577,7 @@ than seed from a template it knows is thin.
 
 **Args:**
 
-- `samples`: One ``(profile, band_centre_px, frame_height)`` per hand-labelled position: its ``row_profile``, the centre row of its stabilisation rect in frame pixels, and its frame height in px. A sample with a non-positive height or a profile shorter than two rows is dropped.
+- `samples`: One ``(profile, band_centre_px, frame_height)`` per hand-labelled position. A sample with a non-positive height or a profile under two rows is dropped.
 - `rows`: The canonical length every profile is resampled to.
 
 ### `roi_template.locate_band`
@@ -616,40 +616,24 @@ def band_to_crop_offsets(
 ) -> tuple[float, float, float, float, float] | None
 ```
 
-Learn where the CROP box sits relative to the band, on this chip.
+Learn where the crop box sits relative to the label band, on this chip.
 
-``labelled`` is ``(stab_rect, crop_rect, frame_height)`` triples, rects as
-``[x0, y0, x1, y1]``. Returns the medians of
-``(band_height, crop_offset_from_band, crop_height, crop_x0, crop_x1)``, with
-the offset in the **canonical** orientation `propose_rects` expects: positive
-means "crop below the band", as it is on a chip whose band sits in the upper
-half of the frame.
+Returns the medians of
+``(band_height, crop_offset_from_band, crop_height, crop_x0, crop_x1)``, or ``None``
+when there is nothing to learn from. A positive offset means that the crop is below
+the band, as on a chip whose band is in the upper half of the frame.
 
-The chip is rigid: the label band, the entrance and the chambers keep fixed
-offsets, and only the whole assembly moves in the frame. So once the band is
-located the crop box follows from an offset — which is what makes seeding worth
-doing at all, rather than seeding the stab rect and leaving the user the other
-twenty draws. Medians, not means, because one mis-drawn rect among twenty
-should not move the answer (and the measurement that killed single-label
-calibration is the same lesson).
+On a chip, the band and the chambers keep their distances, so the crop follows from
+the band. With medians, one badly drawn rectangle does not change the result.
 
-**The sign must be canonicalised before the median, and the frame height is
-what says which way to flip** — the same `centre > rows / 2` rule that
-`_canonicalise` applies when building the template, so the two halves of the
-seed agree on what "unflipped" means. A raw offset is signed in FRAME
-coordinates, so a band-high position contributes +300 and a band-low one −300
-for the very same chip. Median them together and the answer is not a
-compromise, it is whichever orientation happened to hold the majority — and
-since `propose_rects` then mirrors it for the *proposed* position, a
-band-low-majority set puts EVERY crop box on the wrong side of its band, in
-both orientations at once. Measured on one chip (9 band-high, 11 band-low):
-the raw median was −79.75, a value no position on that chip has.
-
-``None`` when there is nothing to learn from.
+Each offset is turned to the band-high orientation before the median, by the rule
+`_canonicalise` uses (``centre > rows / 2``). On one chip the two orientations have
+offsets of opposite sign. A median over both would be wrong for both, and
+`propose_rects` would put every crop on the wrong side of its band.
 
 **Args:**
 
-- `labelled`: One ``(stab_rect, crop_rect, frame_height)`` per hand-labelled position, rects ``[x0, y0, x1, y1]`` in px; a triple whose rects are not four numbers or whose height is non-positive is skipped.
+- `labelled`: One ``(stab_rect, crop_rect, frame_height)`` per hand-labelled position, rects ``[x0, y0, x1, y1]`` in px. An unusable triple is skipped.
 
 ### `roi_template.propose_rects`
 
@@ -666,20 +650,17 @@ def propose_rects(
 
 Build ``(stab_rect, crop_rect)`` around a located band.
 
-The stabilisation strip spans the full width — ECC is translation-only, so a
-full-width strip over the landmark row registers better than a tight box on one
-label (the same reasoning as ``_detect_bright_rect``). The crop offset is
-MIRRORED for a flipped position, or every upside-down chip gets its crop box on
-the wrong side of the band. That mirror is only correct because ``offsets``
-arrives in the canonical band-high convention — see `band_to_crop_offsets`,
-where mixing the two orientations under one median put the crop on the wrong
-side for *both*.
+The stabilisation strip spans the whole width. ECC only shifts the image, and a wide
+strip over the band registers better than a small box on one label.
 
-Rects are clamped into the frame, which means a proposal built on the wrong
-side of the band comes back as a sliver against an edge rather than an error.
-The caller must reject a crop shorter than the ``crop_height`` it asked for
-(`webapp.blueprints.crop` does, as a named skip) — a clamped rect that is
-handed over as a proposal is a status record that lies about its subject.
+For a flipped position the crop offset is mirrored, or its crop would be on the
+wrong side of the band. This needs ``offsets`` in the band-high orientation that
+`band_to_crop_offsets` gives.
+
+Both rectangles are clamped to the frame. A proposal on the wrong side of the band
+therefore comes back as a thin strip at an edge and not as an error. The caller must
+reject a crop shorter than the ``crop_height`` it asked for, as
+`webapp.blueprints.crop` does.
 
 **Args:**
 
@@ -770,26 +751,19 @@ Return ``(path_on_the_cluster, how_it_was_decided)``.
 
 Three sources, in order:
 
-1. an explicit ``hpc_experiment_path`` — always wins, nothing is guessed;
-2. the share-root translation, applied to whichever local path names the
-   experiment on the SHARE. That is ``paths.origin_directory`` when the
-   experiment is staged to a local working copy (the "Work locally" flow
-   records the share path there and blanks it on finish), else
-   ``paths.source_directory``;
-3. nothing — return ``""`` and let the caller refuse.
+1. an explicit ``hpc_experiment_path``;
+2. the experiment's path on the share, with ``share_root_local`` replaced by
+   ``share_root_hpc``;
+3. none: ``""``, and the caller refuses.
 
-**Why the translation is only a prefix swap.** One network share mounted on
-two machines differs only in where it is attached: below the mount point the
-tree is byte-identical, spaces included. So a rule as small as
-``~/share -> /cluster/storage`` converts every experiment, and a
-batch submission stops needing a hand-edited path per experiment — which was
-the whole point of running on a cluster.
+Replacing the start of the path is enough. One share mounted on two machines differs
+only in where it is mounted, so ``~/share -> /cluster/storage`` converts every
+experiment.
 
-The reason for source 2's ordering is easy to get backwards: once an
-experiment is staged locally, ``source_directory`` is the LOCAL WORKING COPY
-(`/home/you/<experiment>`), which no cluster can see. ``origin_directory`` is the
-breadcrumb pointing back at the share, and it is the only value that
-translates.
+Source 2 tries ``paths.origin_directory``, then ``paths.source_directory``, and uses
+the first under ``share_root_local``. An experiment staged with "Work locally" has
+the local copy as its source directory, which the cluster cannot see. Its origin
+directory names the share.
 
 **Args:**
 
@@ -962,7 +936,7 @@ output.
 
 ## `friendchip.study`
 
-A *study* — the set of experiments that belong together across microscopes.
+A *study*: the experiments that belong together across microscopes.
 
 ### `study.STUDY_FILENAME`
 
@@ -1322,32 +1296,20 @@ def sync_studies(
 
 Create or refresh one study per pair found under the instrument roots.
 
-A registry that exists keeps its exclusions and notes; only ``include``
-grows (a new instrument for a known pair) and the member snapshot moves.
-Nothing is ever removed from a registry by a sync — a member that vanished
-is REPORTED, because a directory that disappeared from the share is a
-question for a person, not a line to drop. ``apply=False`` is a dry run
-that returns the same report without writing.
+An existing registry keeps its exclusions and notes. Only ``include`` grows, and the
+snapshot of the members is updated. Nothing is removed: a member that is gone from
+the share is reported, for a person to decide.
 
-**The scope is discovery UNION the registries already under the root**, and
-that union is the whole point. Discovery returns a pair only
-when at least one of its experiments is visible, so iterating discovery
-alone means a pair whose LAST date disappeared never reaches the
-vanished-member comparison at all: the command reports success for its
-siblings and says nothing about it — the exact case "a vanished member is
-named" exists for, missed because the pair had no survivor to carry it into
-the loop. The sync test deleted one date while another of the same pair
-survived, so it could not see the zero-survivor boundary.
+It covers the pairs found now and the registries already under the root.
+Otherwise a pair whose last experiment disappeared would not be reported. A registry
+reached only this way keeps its ``include``, so one that was narrowed by hand stays
+narrow.
 
-A registry reached only this way is reconciled, never re-derived: its
-``include`` does not grow (nothing was discovered to add) and its
-exclusions and notes are untouched, which is what keeps a hand-narrowed arm
-(a study split by grouping factor, each arm listing its members) from being
-widened back. And when an
-instrument root could not be listed, the absence is reported as
-unverifiable rather than as data that vanished — an unmounted share must not
-read as a deletion — and ``apply=True`` writes nothing at all: no registry,
-no new include, no snapshot (the report is still filled in).
+When an instrument root cannot be listed, its experiments are reported as not
+verifiable, not as gone, because the share may not be mounted. Nothing is then
+written, also with ``apply=True``.
+
+Returns the report, the same for a dry run.
 
 **Args:**
 
@@ -1358,7 +1320,7 @@ no new include, no snapshot (the report is still filled in).
 ### `study.aggregate_fingerprint`
 
 ```python
-def aggregate_fingerprint(member: Member) -> dict[str, str]
+def aggregate_fingerprint(member: Member, *, as_built: bool = False) -> dict[str, str]
 ```
 
 The two hashes `aggregate` depends on for one member.
@@ -1366,11 +1328,12 @@ The two hashes `aggregate` depends on for one member.
 **Args:**
 
 - `member`: The study member; its analysis root (else ``<experiment>/Growth_rates_analysis``) is hashed for the content, its config for the parameters.
+- `as_built`: Hash what a build reads now, see ``aggregate_input_files``.
 
 ### `study.aggregate_input_files`
 
 ```python
-def aggregate_input_files(root: Path) -> list[Path]
+def aggregate_input_files(root: Path, *, as_built: bool = False) -> list[Path]
 ```
 
 Every file ``aggregate`` reads for one member: ``AGGREGATE_INPUTS``, the
@@ -1385,11 +1348,12 @@ with its old verdict. The warehouse carries the same fix.
 **Args:**
 
 - `root`: The member's ``Growth_rates_analysis`` directory. Listed files need not exist.
+- `as_built`: Leave out the time courses that a build leaves out (``current_time_files``). Set for the build's record; a status check then reads stale.
 
 ### `study.database_fingerprint`
 
 ```python
-def database_fingerprint(member: Member) -> dict[str, str]
+def database_fingerprint(member: Member, *, as_built: bool = False) -> dict[str, str]
 ```
 
 The three hashes `growth-database` depends on for one member.
@@ -1401,6 +1365,7 @@ reads that are no part of an experiment's identity (the dose splits), so
 **Args:**
 
 - `member`: The study member; every file the warehouse ingests from its analysis root (else ``<experiment>/Growth_rates_analysis``) is hashed for the content, its config for the parameters.
+- `as_built`: As for ``aggregate_input_files``.
 
 ### `study.manifest_path`
 
@@ -1433,7 +1398,7 @@ the suffix is consulted before giving up.
 
 **Args:**
 
-- `output_name`: The output's file name as recorded in the manifest (one of the two default names, or a custom one; a ``.duckdb`` suffix means ``database``, anything else ``aggregate``).
+- `output_name`: The output's file name as in the manifest. A ``.duckdb`` suffix means ``database``, anything else ``aggregate``.
 
 ### `study.record_output`
 
@@ -1450,21 +1415,15 @@ def record_output(
 
 Write (or update) the study manifest entry for one output.
 
-``fingerprints`` lets the builder pass hashes it already computed (the
-database ingests every file anyway); otherwise they are derived here with the
-output's own fingerprint function. Only members with an analysis root are
-recorded — an unanalysed member contributed nothing, and `study_status`
-reports it under "not analysed" from the registry, not from here.
+``fingerprints`` passes hashes the builder already has. Otherwise they are computed
+here with the output's own function. Only members with an analysis are recorded;
+`study_status` reports the others as "not analysed" from the registry.
 
-``output_path`` is WHERE that output was written, and it exists because the
-name alone is ambiguous. ``--out /elsewhere/<default name>``
-records under the default basename, so without the path it overwrote the
-study's own entry and `study_status` would then certify an OLDER file
-sitting in the study directory as CURRENT, on the strength of a build that
-never touched it. Stored relative to the study directory when it is inside
-one — a study is copied between machines, and an absolute path does not
-survive that. Omitted only by a caller with no path to give; `study_status`
-treats an entry without one as legacy and keeps the old name-only reading.
+``output_path`` is where the output was written. A build with ``--out``
+can have the study's own file name in another directory. By name alone, the older
+file in the study would then read as current. The path is stored relative to the
+study directory when it is inside it, so that a study can be copied. `study_status`
+reads an entry without a path by name only.
 
 **Args:**
 
@@ -1532,6 +1491,7 @@ class StudyStatus
     members: list[Member],
     outputs: list[OutputStatus],
     axis_disagreement: dict[str, list[str]],
+    analyses: list[AnalysisStatus] = list(),
 ) -> None
 ```
 
@@ -1543,6 +1503,7 @@ name: str
 members: list[Member]
 outputs: list[OutputStatus]
 axis_disagreement: dict[str, list[str]]
+analyses: list[AnalysisStatus] = field(default_factory=list)  # What was made from the aggregate (`growth-significance-multi`), when there.
 ```
 
 *No docstring.*
@@ -1552,6 +1513,92 @@ axis_disagreement: dict[str, list[str]]
 ```python
 @property
 not_analysed: list[Member]
+```
+
+*No docstring.*
+
+### `study.SIGNIFICANCE_MULTI`
+
+```python
+SIGNIFICANCE_MULTI = 'growth_significance_multi'
+```
+
+The directory, under each scope's, that `growth-significance-multi` writes.
+
+### `study.MANIFEST_ANALYSES_KEY`
+
+```python
+MANIFEST_ANALYSES_KEY = 'analyses'
+```
+
+The manifest key of what was made FROM an output of the study rather than from its members: ``{analysis: {metric: {written, table, table_sha256}}}``. Per metric, as a run of one metric leaves the other's files as they were.
+
+### `study.table_fingerprint`
+
+```python
+def table_fingerprint(table: Path) -> str
+```
+
+The content hash `record_analysis` and `study_status` compare a table by;
+empty when it is not there.
+
+**Args:**
+
+- `table`: The CSV an analysis of the study reads.
+
+### `study.record_analysis`
+
+```python
+def record_analysis(
+    study_dir: str | Path,
+    analysis: str,
+    metrics: Iterable[str],
+    table: Path,
+    table_sha256: str,
+) -> Path
+```
+
+Record in the study manifest which table an analysis of it was made from.
+
+**Args:**
+
+- `study_dir`: The study directory whose ``_study_manifest.json`` is updated.
+- `analysis`: The analysis' directory name under each scope.
+- `metrics`: The growth-rate columns this run analysed; another's entry stays.
+- `table`: The table read, inside the study directory.
+- `table_sha256`: Its `table_fingerprint`, taken before it was read.
+
+### `study.AnalysisStatus`
+
+```python
+@dataclass
+class AnalysisStatus
+    # constructor: __init__(
+    analysis: str,
+    recorded: bool,
+    current: list[str] = list(),
+    stale: list[str] = list(),
+    unrecorded: list[str] = list(),
+) -> None
+```
+
+Fields:
+
+```python
+analysis: str
+recorded: bool
+current: list[str] = field(default_factory=list)  # Growth-rate columns with files on disk: analysed from the table now there, from another one, and by a run no record names.
+stale: list[str] = field(default_factory=list)
+unrecorded: list[str] = field(default_factory=list)
+```
+
+Whether an analysis of the aggregate was made from the one on disk.
+
+#### `study.AnalysisStatus.verdict`
+
+```python
+@property
+verdict: str
 ```
 
 *No docstring.*
@@ -1566,6 +1613,12 @@ Re-derive every member's fingerprint and compare with the manifest.
 
 Reads the files each output depends on, so on the share it costs a few
 seconds per member; that is the price of an answer that cannot be stale.
+
+A member re-tracked since its growth tables were pooled has unchanged growth
+files, but a rebuild would now leave it out (`pooled_table_refusal`), so a
+recorded one counts as changed content in the aggregate and the database; so
+does one whose time course is of another tracking (`current_time_files`). The
+reason and its cure are logged as a warning.
 
 **Args:**
 
@@ -1784,10 +1837,9 @@ the cache is older than :data:`CACHE_TTL_S`.
 
 A kept answer older than this install and given to another one is asked
 again within the day (`_outdated`). A failed request keeps the release the
-cache already held, unless that one is outdated, which is dropped, and
-records the attempt, so it is not repeated within the day. ``None`` while
-the check is off (:func:`disabled_reason`) or when no release is known.
-Never raises.
+cache already held, for every install it still holds for, and records the
+attempt, so it is not repeated within the day. ``None`` while the check is
+off (:func:`disabled_reason`) or when no release is known. Never raises.
 
 ### `update_check.latest_release_waiting`
 

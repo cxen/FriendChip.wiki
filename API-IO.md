@@ -1,6 +1,6 @@
 # API: IO
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.io.discovery`](#friendchipiodiscovery)
 - [`friendchip.io.frame_times`](#friendchipioframe_times)
@@ -47,31 +47,20 @@ What every reader of the raw files says when there is none.
 def is_real_data_file(path: Path) -> bool
 ```
 
-Is this a real data file rather than a sidecar or a directory?
+Whether this is a real data file, not a sidecar, a temp or a directory.
 
-The one door for image/TIFF discovery. macOS and SMB drop AppleDouble
-``._<name>`` resource forks beside real files; they carry the same extension,
-are not readable images, and **sort first**. Every consequence is silent or
-misattributed: `bio2tiff --test` took the first entry and so never touched
-the real acquisition; a full export opened the fork, failed, processed the
-real file and still returned rc=1; verification collected ``._*.tif`` and
-reported them corrupt; the webapp's crop preview picked one and showed
-nothing; and the progress and completion counters counted them as work.
+Every search for images goes through here. macOS and SMB put ``._<name>`` files
+beside real ones. They have the same extension, cannot be read as images and sort
+first, so a stage could open one in place of the recording, or report it as corrupt. Every name that starts with a dot is rejected, since no search here
+wants a hidden file.
 
-It exists as a shared predicate because this was fixed TWICE before at one
-call site each — `_helpers/scope._list_tiff_files` and
-the maintainers' output-tree audit — and both times the other sites kept the bug.
-Dot-files generally, not `._` specifically: no discovery path here has any
-business with a hidden file.
-
-Also rejects an atomic writer's temp (``frame.tif.<random>.partial``,
-`tempnames.is_temp_name`). Temps are no longer dot-first, so the
-dot test alone would let a half-written file through any trailing-star glob
-such as ``*.tif*`` (a frame count, a preview pick).
+An atomic writer's temp (``frame.tif.<random>.partial``, `tempnames.is_temp_name`)
+is rejected too. It has no leading dot, and a glob such as ``*.tif*``
+would otherwise find a file that is half written.
 
 **Args:**
 
-- `path`: The candidate path. It must exist as a regular file, its name must not start with a dot and must not be an atomic writer's temp.
+- `path`: The candidate path. It must exist as a regular file.
 
 ### `io.discovery.iter_microscopy_files`
 
@@ -89,7 +78,7 @@ the argument with `config.adapters.image_source_directory`.
 
 **Args:**
 
-- `image_dir`: The directory holding the raw acquisition (``~`` expanded). Only its top level is searched, for ``.lif`` / ``.nd2`` / ``.tiffset`` all lower or all upper case (``.LIF``; a mixed ``.Lif`` is not found); sidecars and temps are skipped (`is_real_data_file`).
+- `image_dir`: The directory with the raw recordings (``~`` expanded), top level only. Extensions must be all lower or all upper case: ``.Lif`` is not found.
 
 ### `io.discovery.list_microscopy_input_files`
 
@@ -105,7 +94,7 @@ As `iter_microscopy_files`, with sizes — same `image_dir` contract.
 
 ## `friendchip.io.frame_times`
 
-Per-frame acquisition times, recorded beside the TIFF export.
+The time of every frame, recorded beside the TIFF export.
 
 ### `io.frame_times.FRAME_TIMES_NAME`
 
@@ -203,7 +192,7 @@ def frame_minutes_by_position(
 
 **Args:**
 
-- `record`: A frame-times record as `read_frame_times` returns it; ``None`` or empty gives ``{}``. A malformed position entry, or one whose frame and minute lists differ in length, is left out.
+- `record`: A record from `read_frame_times`; ``None`` or empty gives ``{}``. A malformed position entry is left out.
 - `aliases`: ``{position number: acquired number}``: a chamber cut from an acquired position's image keeps that position's clock.
 
 ### `io.frame_times.session_offset_minutes`
@@ -445,7 +434,7 @@ The ``pixi run`` command line that runs ``command`` in ``env``.
 
 ## `friendchip.io.montage_review`
 
-The record that someone LOOKED at an experiment's data_quality montage ([INV-26]).
+The record that someone looked at an experiment's data_quality montage ([INV-26]).
 
 ### `io.montage_review.MONTAGE_REVIEW_RULE`
 
@@ -710,7 +699,7 @@ runner then read it by — the shape of an earlier colour-validator bug.
 
 **Args:**
 
-- `raw`: The configured value, e.g. ``positions.selected``. A list or tuple is read item by item; any other value (``None``, a string, a dict) gives an empty list.
+- `raw`: The configured value, e.g. ``positions.selected``. A list or tuple is read item by item; any other value gives an empty list.
 
 ### `io.names.parse_position_index`
 
@@ -720,26 +709,18 @@ def parse_position_index(pos_name: object) -> int | None
 
 The number of a position name: ``'Pos03'`` → 3, ``'Pos04-02'`` → 10402.
 
-THE position-number parser for a position NAME (a sample-sheet cell is
-``factors._position_number``'s job, which reads a chamber's name through
-here). Seven inline copies answered with three meanings — first digit run,
-trailing run, every digit joined — which agree on ``PosNN`` and disagree on
-anything else, twice within one file. ``None`` when the name
-carries no trailing number. Lives in this stdlib-only layer so `io.splits`
-shares it; re-exported by `_helpers.scope` as
-`_parse_position_index`. A chamber's name (``PosNN-kk``) is its number,
-`chamber_number`: read as the trailing run it would be chamber k,
-as the first run its image, either one a silent merge; a ``-`` tail that no
-chamber has (``Pos100-02``) is ``None``, never a number.
+The only parser for a position name. It reads the digits at the end
+of the name, and ``None`` when there are none.
 
-A bare decimal number is a position number written out by a float column
-(a position column with one blank cell reads back float, and ``str(2.0)`` is
-``"2.0"``): ``"2.0"`` is position 2, as the column twin
-(`_helpers.scope.position_numbers`) and the sample-sheet cell reader read
-the float 2.0. Its trailing digit run, ``0``, named no position.
-A fraction other than zero (``"1.5"``) is no position number: ``None``.
-``Pos02.2`` is not bare and still reads its trailing run, 2 (a chamber's old
-shown name, refused where a user writes one).
+A chamber's name (``PosNN-kk``) gives its own number, `chamber_number`,
+never that of its image or of another position. A ``-`` ending that no chamber has
+(``Pos100-02``) is ``None``.
+
+A column of position numbers with one blank cell is read as floats, so ``"2.0"`` is
+position 2. A fraction such as ``"1.5"`` is ``None``. ``Pos02.2`` is
+not a bare number, and its last digits give 2.
+
+`_helpers.scope.position_numbers` reads a whole column in the same way.
 
 **Args:**
 
@@ -822,7 +803,7 @@ through here.
 
 ## `friendchip.io.scopes`
 
-Analysis SCOPES: which cells a growth analysis describes.
+Analysis scopes: which cells a growth analysis describes.
 
 ### `io.scopes.WHOLE_CHAMBER`
 
@@ -878,7 +859,7 @@ point spelled ``p`` so the token is a safe path and column component. The
 
 **Args:**
 
-- `radius_um`: The distance in µm; must be finite and positive (else ``ValueError``). Rounded to 6 decimals, then spelled with ``:g``, so at most 6 significant digits (7.123456 gives ``7p12346um``).
+- `radius_um`: The distance in µm, finite and positive (else ``ValueError``). At most 6 significant digits are spelled (7.123456 gives ``7p12346um``).
 
 ### `io.scopes.interface_scope`
 
@@ -1187,7 +1168,7 @@ one channel for the whole run cannot be right on a mixed plate.
 
 - `analysis_dir`: The ``Growth_rates_analysis/`` directory holding ``growth_scopes.json``. For an ``interface_<R>um`` scope a missing or unreadable record names no prototroph, so it raises ``ValueError``.
 - `scope`: The scope asked about; only the ``interface_<R>um`` family has an unselected channel.
-- `position`: A position number (``3`` for ``Pos03``); ``None`` asks for the channel shared by every paired position. A position missing from the per-position map gives `NOT_IN_SCOPE`; on a record without that map the position is ignored and the shared channel is returned.
+- `position`: A position number; ``None`` asks for the shared channel. One missing from the per-position map gives `NOT_IN_SCOPE`; a record without that map ignores it.
 
 ### `io.scopes.unselected_by_position`
 
@@ -1206,7 +1187,7 @@ channel. Resolve per position with
 
 **Args:**
 
-- `analysis_dir`: The ``Growth_rates_analysis/`` directory holding ``growth_scopes.json``. For an ``interface_<R>um`` scope a record without the per-position map falls back to `unselected_channel`, so a missing or unreadable record raises ``ValueError``.
+- `analysis_dir`: The ``Growth_rates_analysis/`` directory with ``growth_scopes.json``. For an ``interface_<R>um`` scope, a missing or unreadable record raises ``ValueError``.
 - `scope`: The scope asked about; only the ``interface_<R>um`` family gives an answer other than ``None``.
 
 ### `io.scopes.resolve_unselected`
@@ -1279,7 +1260,7 @@ does not know: the scope's tables lack it until the record names it.
 
 **Args:**
 
-- `analysis_dir`: The ``Growth_rates_analysis/`` directory holding ``growth_scopes.json``. For an ``interface_<R>um`` scope a missing or unreadable record (or one with neither the per-position map nor the shared channel) raises ``ValueError``.
+- `analysis_dir`: The ``Growth_rates_analysis/`` directory with ``growth_scopes.json``. For an ``interface_<R>um`` scope, a missing or unreadable record raises ``ValueError``.
 - `scope`: The scope asked about; any family other than ``interface_<R>um`` gives ``None``.
 - `positions`: The position numbers the caller's tables are built from.
 
@@ -1576,7 +1557,7 @@ and said, so the root stays unread rather than read as every split.
 **Args:**
 
 - `channel_dir`: One channel's tracking directory, ``Tracking/PosNN/<Channel>/``.
-- `of`: Whose record answers: ``"lineage"`` (readers of the lineage outputs) or ``"tracking"`` (the root `TRACKING_MANIFEST_NAME`, for lineage reading what tracking wrote; recorded whether or not the run completed, which is the resume record's question).
+- `of`: Whose record answers: ``"lineage"`` for readers of the lineage outputs, or ``"tracking"`` (the root `TRACKING_MANIFEST_NAME`) for lineage reading what tracking wrote.
 
 **Raises:**
 
@@ -1893,24 +1874,26 @@ def split_name_collisions(names: Iterable[str]) -> list[str]
 
 Problems that would make two configured splits share an output path.
 
-Split names reach disk through three canonicalisers — tracking keeps case
-and ``._+-`` (`tracking_split_dir_name`), the analyses lower-case and
-hyphenate (`sanitize_split_label`), and a selected split is MATCHED to a
-tracking directory with the separators dropped altogether
-(`_normalize_token`). Neither of the last two is coarser than the other
-(``a_b``/``ab`` meet only in the matcher, ``a-b``/``a_b`` only in the
-analyses), so a pair is checked under all three, the folder without case (the
-shares are case-insensitive). ``treatment A`` / ``treatment_A`` or
-``starved_drug`` / ``starved-drug`` were accepted and the later split overwrote the
-earlier one's tables. ``-CA``, ``+CA`` and ``CA`` are distinct
-everywhere, tracking's folder included. A name whose tracking folder
-(`tracking_split_dir_name`) is one of `RESERVED_SPLIT_DIR_NAMES`, compared
-without case, is a problem too: every split walker skips that folder, so the
-split would silently disappear (``Verifications`` is a ``--test`` run's tree). Empty list = no problem.
+Split names are changed in three ways on their way to disk:
+
+* tracking keeps case and ``._+-`` (`tracking_split_dir_name`);
+* the analyses lower-case and hyphenate (`sanitize_split_label`);
+* a selected split is matched to its folder without separators (`_normalize_token`).
+
+Each can merge names the others keep apart, so a pair is checked under all three,
+and the tracking folder without case, because network shares can ignore it.
+``starved_drug`` and ``starved-drug`` collide, for example, and the later split
+would overwrite the earlier one's tables. ``-CA``, ``+CA`` and ``CA``
+are distinct everywhere.
+
+A name whose tracking folder is one of `RESERVED_SPLIT_DIR_NAMES` is a problem too,
+because everything that lists splits skips that folder.
+
+An empty list means no problem.
 
 **Args:**
 
-- `names`: The configured split names, in configuration order; each is stripped. A name with no letter or digit, or one whose folder name is reserved, is itself a problem.
+- `names`: The configured split names, in order; each is stripped. A name with no letter or digit is itself a problem.
 
 ### `io.splits.split_output_dir`
 
@@ -2097,13 +2080,22 @@ def resolve_midap_like_dir(
 
 Return (midap_path, split_name) for *channel_dir*, or None if not found.
 
+A split label matches its folder ignoring case and every separator except ``+`` and
+``-`` (``starved_drug`` finds ``starvedDrug``; ``starved-drug`` does not).
+`ROOT_SPLIT_TOKEN` asks for the unsplit ``lineage/``.
+
+A folder whose ``tracking_manifest.json`` records another split than its name is
+never returned, and a warning names it. On a channel tracked over the whole movie
+(`tracked_layout`) no split folder is returned: the root ``lineage/`` answers for
+`ROOT_SPLIT_TOKEN` and for no selection.
+
 **Args:**
 
 - `channel_dir`: One channel's tracking directory, ``Tracking/PosNN/<Channel>/``; its own ``lineage/`` is the unsplit run, each child's ``lineage/`` a split.
 - `channel_label`: The channel's name in warnings; ``None`` uses the directory name.
 - `excludes`: Child directory names that are never splits (callers pass `CHANNEL_SPLIT_EXCLUDES`); hidden directories are always skipped.
 - `logger`: Where the warnings go; ``None`` uses ``friendchip.splits``.
-- `selected_splits`: Split labels to look for, in preference order, matched ignoring case and every separator except ``+`` and ``-``, which must match (``starved_drug`` finds ``starvedDrug``, ``starved-drug`` does not); `ROOT_SPLIT_TOKEN` asks for the unsplit ``lineage/``. The first that exists wins; none found gives ``None`` and a warning. ``None`` or empty takes the unsplit ``lineage/`` if present, else the first split alphabetically. Either way a folder whose ``tracking_manifest.json`` records another split than its name is never returned, and is named in a warning. On a channel tracked over the whole movie (`tracked_layout`) the root ``lineage/`` is the answer for `ROOT_SPLIT_TOKEN` and for no selection, and no split folder beside it is ever returned.
+- `selected_splits`: Split labels in preference order; the first that exists wins, else ``None`` and a warning. Empty prefers the unsplit ``lineage/``, then the first alphabetically.
 
 **Raises:**
 
@@ -2210,19 +2202,20 @@ def undeclared_split_folder(folder: str | None, declared: Sequence[str]) -> bool
 Whether a tracking folder holds a split the config no longer declares.
 
 A per-split tracking wrote one folder per ``splits.split_ranges`` entry
-(`tracking_split_dir_name`) and, with splits declared, nothing at the
-channel root (tracking now writes one marked tree at the root instead). So while splits are declared, an unmarked root and a folder that no
-declared split matches (the matcher `resolve_midap_like_dir` uses: case and
-separators ignored, signs kept) are an earlier run's leftovers: a renamed
-split, or the unsplit run from before splits were added. With no
-split declared, no folder is stale. By name alone: a channel root tracked
-over the whole movie is not the unsplit run, which `tracked_layout` answers
-and `declared_split_run_order` asks.
+(`tracking_split_dir_name`) and nothing at the channel root. While splits are
+declared, these are therefore an earlier run's:
 
-A folder an older tracking wrote a declared ``+`` split into without its
-sign (``CA/`` for ``+CA``, `split_spelt_without_sign`) is stale too: read,
-it was a second split ``ca`` beside ``+ca``, or the split under another
-name. Renamed to the signed spelling it is that split's folder.
+* a folder that no declared split matches, case and separators ignored and signs
+  kept;
+* the channel root, which is the unsplit run;
+* a folder that holds a declared ``+`` split under a name without its sign (``CA/``
+  for ``+CA``, `split_spelt_without_sign`). Renamed with the sign, it is that
+  split's folder.
+
+With no split declared, no folder is stale.
+
+Only the name is judged. Whether the root was tracked over the whole movie is a
+question for `tracked_layout`, which `declared_split_run_order` asks.
 
 **Args:**
 
@@ -2242,27 +2235,21 @@ def declared_split_run_order(
 ) -> tuple[list[str], list[str]]
 ```
 
-The splits to process from disk, less the folders of undeclared splits.
+The splits to process from disk, without the folders of undeclared splits.
 
-Returns ``(order, stale)``. With no split declared, ``order`` is
-`determine_split_run_order`'s discovery unchanged and ``stale`` is empty.
-With splits declared, ``order`` keeps the discovered folders a declared split
-matches, in discovery order and spelt as on disk, and ``stale`` names the
-rest (`undeclared_split_folder`), the root as `STALE_ROOT_FOLDER_LABEL`.
-A folder a declared split owns by name is stale too when every folder of
-that name records, in its ``tracking_manifest.json``, the ``+`` split an
-older tracking wrote into it (``CA/`` recording ``+CA`` with ``CA`` also
-declared).
-``order`` may then be empty: the root is never added back as a fallback.
+Returns ``(order, stale)``. With no split declared, ``order`` is the discovery of
+`determine_split_run_order`.
 
-A channel tracked over the whole movie (`tracked_layout`) holds every
-declared split in its root ``lineage/``: its root is not stale, each declared
-split joins ``order`` spelt as tracking names its folder
-(`tracking_split_dir_name`; one a per-split folder already spells is not
-added twice), and every split folder beside it is superseded, named in
-``stale`` as ``PosNN/<Channel>/<folder>``, whether or not splits are
-declared. A name leaves ``order`` only where no per-split channel still
-holds it, so a tree re-tracked at some positions keeps the rest.
+With splits declared, ``order`` keeps the folders a declared split matches, in
+discovery order and spelt as on disk. ``stale`` names the rest
+(`undeclared_split_folder`), the root as `STALE_ROOT_FOLDER_LABEL`. A folder whose
+every record names the ``+`` split an older tracking wrote into it is stale too. ``order`` can be empty: the root is no fallback.
+
+A channel tracked over the whole movie (`tracked_layout`) holds every declared split
+in its root ``lineage/``. Each joins ``order`` (`tracking_split_dir_name`), and the
+split folders beside it go to ``stale`` as ``PosNN/<Channel>/<folder>``. A name
+leaves ``order`` only where no per-split channel still holds it, so a partly
+re-tracked tree keeps the rest.
 
 **Args:**
 
@@ -2286,23 +2273,20 @@ def analysis_split_run_order(
 ) -> tuple[list[str], list[str]]
 ```
 
-The splits an analysis processes, and the stale tracking folders it leaves alone.
+The splits an analysis processes, and the stale tracking folders it leaves
+unread.
 
-The one door every split-discovering stage asks. Returns
-``(order, stale)``. A split selection is taken as it stands, with nothing
-stale (`determine_split_run_order`). Without one, the splits come from the
-tracking tree through `declared_split_run_order`: while ``declared`` names
-splits, a folder of an undeclared split (a renamed one, or a ``+`` split's
-folder an older tracking wrote without the sign) and the channel root
-(the unsplit run from before splits were added) are ``stale``, not in
-``order``, and ``order`` may be empty, since the root is never added back
-as a fallback. With nothing declared, ``order`` is the discovery
-as before, never empty.
+Every stage that discovers splits asks here. Returns ``(order, stale)``.
 
-Raises ``ValueError`` when the selection lists the unsplit run while
-``declared`` names splits: one growth rate across media switches is not a
-result. Callers refuse with it, as with a
-split declaration two folders would share.
+A split selection is used as given, with nothing stale. Without one, the splits come
+from the tracking tree (`declared_split_run_order`). While ``declared`` names
+splits, the folder of an undeclared split and the channel root are ``stale``, and
+``order`` can be empty, because the root is no fallback. With nothing
+declared, ``order`` is the discovery and never empty.
+
+Raises ``ValueError`` when the selection lists the unsplit run while ``declared``
+names splits: one growth rate across media switches is not a result.
+The caller refuses the run with it.
 
 **Args:**
 
@@ -2377,7 +2361,7 @@ and the root (unsplit) label is ``base`` itself.
 
 ## `friendchip.io.tempnames`
 
-The one spelling of an atomic writer's temp name.
+The one spelling of an atomic writer's temporary name.
 
 ### `io.tempnames.TEMP_SUFFIX`
 
@@ -2539,11 +2523,16 @@ Patterns tried when none is given, the more specific first. Only one that gives 
 def compile_name_pattern(pattern: str) -> re.Pattern[str]
 ```
 
-The regular expression a name pattern stands for, over a path without its extension.
+The regular expression a name pattern stands for, over a path without its
+extension.
+
+Raises ``ValueError`` on an unknown part, an unmatched brace, two parts with nothing
+between them (unless one is ``{any}``), or no ``{pos}``, ``{channel}`` or
+``{frame}``. A part used twice must hold the same text both times.
 
 **Args:**
 
-- `pattern`: The path of one TIFF relative to its folder, with ``{pos}``, ``{channel}``, ``{frame}``, ``{z}`` and ``{any}`` where a name varies (``{pos}/{channel}/t{frame}.tif``). A trailing ``.tif`` / ``.tiff`` is optional; a part used twice must hold the same text both times. Raises ``ValueError`` on an unknown part, or two parts with nothing between them that a name could not be split on.
+- `pattern`: One TIFF's path relative to its folder, with ``{pos}``, ``{channel}``, ``{frame}``, ``{z}`` and ``{any}``, such as ``{pos}/{channel}/t{frame}.tif``. A trailing ``.tif`` is optional.
 
 ### `io.tiff_set.list_tiffs`
 
@@ -2625,7 +2614,7 @@ Some 2D planes of one TIFF, stacked in the order asked.
 **Args:**
 
 - `path`: The TIFF.
-- `planes`: For each plane, the index along every axis longer than 1 but Y and X (``{"T": 4, "C": 0}``); ``{}`` is a one-image file's only plane.
+- `planes`: For each plane, its index along every axis longer than 1 except Y and X (``{"T": 4, "C": 0}``); ``{}`` for a one-image file.
 
 ### `io.tiff_set.PlannedPosition`
 
@@ -2762,7 +2751,7 @@ The ``.tiffset`` file's content for a plan.
 **Args:**
 
 - `plan`: A plan with no problem left, its pixel size and interval settled.
-- `home`: The folder the file is written in: a TIFF folder inside it is named relative to it, so the experiment can be moved with its TIFFs.
+- `home`: The folder the file is written in. A TIFF folder inside it is named relative to it, so both can be moved together.
 
 ### `io.tiff_set.read_tiff_set`
 

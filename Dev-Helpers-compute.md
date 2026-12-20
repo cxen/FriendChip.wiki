@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.compute`
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -119,22 +119,23 @@ def _auto_ram_jobs(
 ) -> int
 ```
 
-How many jobs host RAM admits — the RAM analogue of ``_auto_gpu_jobs``.
+How many jobs host RAM admits, as ``_auto_gpu_jobs`` does for VRAM.
 
-``(available_RAM − reserve) × headroom_frac // per_job_bytes`` clamped to
-``[1, min(ceiling, n_jobs)]``. This stops a stage — GPU *or* CPU — from sizing
-past the box's real free memory. It matters most on the **GPU path**, which was
-otherwise sized by VRAM alone: a 12 GB card admits several positions, but each
-worker also holds its frame stack + model in *host* RAM (~GiB-scale), so on a
-memory-constrained or shared node host RAM binds first. On a shared box
-``available_bytes`` already excludes what other tenants hold, and
-``reserve_bytes`` (``compute.ram_reserve_gb``) carves out an absolute floor so
-FriendChip leaves room for them even when it starts on an otherwise-idle box.
+``(available_RAM − reserve) × headroom_frac // per_job_bytes``, clamped to
+``[1, min(ceiling, n_jobs)]``.
 
-Falls back to ``min(ceiling, n_jobs)`` — the previous fixed behaviour — when
-available RAM or the per-job estimate is unknown (psutil absent), so nothing
-regresses where the probe is impossible. The count governs *admission* only;
-nothing enforces it at run time — the per-worker caps are what bind.
+It matters on the GPU path too. Each GPU worker also holds its frames and model in
+host RAM, which can run out before VRAM does.
+
+On a shared box ``available_bytes`` already leaves out what other users hold.
+``reserve_bytes`` (``compute.ram_reserve_gb``) keeps a fixed amount free for them,
+also when the box is idle at the start.
+
+Returns ``min(ceiling, n_jobs)`` when available RAM or the per-job estimate is
+unknown.
+
+The count only decides how many jobs start. Nothing enforces it while they run; the
+per-worker caps do that.
 
 ### `_helpers._cap_worker_cpu_threads`
 
@@ -142,29 +143,19 @@ nothing enforces it at run time — the per-worker caps are what bind.
 def _cap_worker_cpu_threads(n: int) -> None
 ```
 
-Pin the current process to ``n`` CPU threads — the CPU analogue of
-``_cap_worker_vram`` ([INV-17]).
+Pin the current process to ``n`` CPU threads ([INV-17]).
 
-On the out-of-process GPU path several positions share the card, and their CPU
-postprocessing (Omnipose mask reconstruction, numpy/BLAS in STRACK) is the real
-bottleneck. Each framework otherwise grabs *all* cores, so N co-scheduled
-workers oversubscribe the box. Sizing ``n = cores // n_jobs`` and capping every
-worker to it packs the cores tightly with no oversubscription — there is no
-safety-margin knob, the goal is to *fill* the cores. Best-effort across the
-thread pools a worker might spin up (torch / OpenCV / OpenMP / BLAS / **numba** /
-**parlay**); each guard is independent so a missing framework is silently
-skipped. The env vars are set too, so pools created by libraries imported
-*after* this call inherit the cap — which is why callers must invoke this
-**before** importing the compute library (the Omnipose worker imports
-cellpose_omni only after this runs, so the numba/parlay env caps land at import).
+Several GPU workers run at once, and the CPU work after each model call (Omnipose's
+mask reconstruction, numpy in STRACK) is the bottleneck. Every library otherwise
+takes all cores, so N workers would start N times too many threads. With ``n = cores // n_jobs`` the workers fill the cores exactly.
 
-``NUMBA_NUM_THREADS`` and ``PARLAY_NUM_THREADS`` cover Omnipose's actual CPU hot
-path: its mask reconstruction / flow-following is ``@njit(parallel=True)`` numba
-(which ignores ``OMP_NUM_THREADS`` and defaults to *all* cores), and its
-``cluster=True`` DBSCAN runs on parlay (pinned to 1 only on ARM upstream, else
-uncapped). Without these two, N GPU workers each spun up ~``cpu_count`` numba
-threads → ``N × cores`` oversubscription (load ~96 on a 24-core box) despite the
-OMP/BLAS caps — the [INV-17] gap this closes.
+It caps torch, OpenCV, OpenMP, BLAS, numba and parlay. Each is independent, and a
+missing one is skipped. Omnipose needs the last two: its mask reconstruction is
+parallel numba, which ignores ``OMP_NUM_THREADS`` (``NUMBA_NUM_THREADS``), and its
+clustering runs on parlay (``PARLAY_NUM_THREADS``).
+
+Call it before importing the compute library: the environment variables it sets
+reach only libraries imported later.
 
 ### `_helpers._cap_worker_vram`
 
@@ -270,29 +261,21 @@ def _estimate_ram_job_bytes(
 ) -> int | None
 ```
 
-Data-derived per-job *host-RAM* budget — the RAM analogue of
-``_estimate_gpu_job_bytes``.
+Host-RAM budget per job, estimated from the data.
 
-**Affine, not a product through the origin**. A worker holds its
-frame stack in host RAM, so the footprint scales with ``pixels × frames`` — but
-it also carries a fixed cost that does not: the interpreter, the model weights,
-the framework's own buffers. Three direct per-worker RSS measurements of a
-segmentation run put that at **1.31 GiB + 6.34 MiB/frame** (40 → 1.56 GiB,
-120 → 2.06, 363 → 3.56; linear to three figures). An 811-frame movie's worker
-peaked above that line (7.39 GiB), so the segmentation slope is set to cover it
-and over-reserves the short clips a little (`SEGMENTATION_BUDGET`).
+A worker holds its frame stack in host RAM, so the footprint grows with
+``pixels × frames``. It also carries a fixed cost: the interpreter, the model
+weights and the library's buffers. The estimate is therefore an intercept plus a
+slope. A single factor cannot fit both short and long movies.
 
-The old form was ``max(floor, pixels × frames × bpp)``, and no constant fixes
-it: fit ``bpp`` at full length and the middle of the range is under-reserved;
-fit the middle and every short job over-reserves. The ``floor`` was the
-intercept standing in the wrong place in the expression — covering short jobs
-by accident while contributing nothing to long ones — so it is now the
-intercept itself, and there is one number for one thing.
+The segmentation slope is set to cover the longest movie measured, so it reserves a
+little too much for short ones (`SEGMENTATION_BUDGET`).
 
-Returns ``None`` when either dimension is unknown so the caller keeps its
-conservative flat default. Governs admission only — unlike VRAM there is no
-hard per-worker RAM cap, so the headroom fraction + reserve remain the safety
-net.
+Returns ``None`` when either dimension is unknown, and the caller keeps its flat
+default.
+
+The estimate only decides how many jobs start. Host RAM has no hard cap per worker,
+so the headroom fraction and the reserve are the safety margin.
 
 ### `_helpers._gpu_free_bytes`
 
@@ -365,7 +348,7 @@ governed every run.
 
 - `config`: The experiment config; the position frame ranges and, with ``over_split_hull``, ``splits.split_ranges`` are read.
 - `positions`: The position names whose longest count is wanted.
-- `over_split_hull`: Count the frames a stage tracked over the declared split span reads (tracking and lineage): the first split's start to the last split's end within the export range (`io.splits.tracked_span`), the export range when no split is declared.
+- `over_split_hull`: Count the frames of a stage tracked over the declared split span, from the first split's start to the last's end (`io.splits.tracked_span`).
 
 ### `_helpers._max_frame_pixels`
 
@@ -395,26 +378,21 @@ def _plan_gpu_execution(
 ) -> GpuExecutionPlan
 ```
 
-Centralised **probe → size → cap** for a GPU-capable stage.
+The execution plan of a GPU-capable stage: probe, size, cap.
 
-The single home for the GPU execution plan — it was copy-pasted between
-segmentation and tracking, so a fix (the RAM-admission change) had to be written
-twice and could drift. On the GPU path it sizes concurrency to
-``min(VRAM, cores, RAM)`` — VRAM via ``_auto_gpu_jobs`` ([INV-16]), RAM via
-``_auto_ram_jobs`` ([INV-18]), cores via ``_cpu_pack`` ([INV-17]) — derives the
-clean fractional ``num_gpus`` and the hard per-worker VRAM cap ([INV-14], from
-*free* VRAM ÷ N), and passes the RAM budget through as ``run_jobs_parallel``'s
-``ram_per_job_bytes``, where it sizes the worker count by ``_auto_ram_jobs``.
-Off the GPU path it returns the CPU fallback: ``cpu_fallback_cap`` workers,
-RAM-sized, on ``cpu_fallback_backend``. That is a thread pool by default, right
-for work that releases the GIL (Omnipose's torch keeps ~16 cores busy from
-threads); a stage whose CPU path is pure Python/numpy passes
-``None`` — the configured backend, ``native`` by default — or its positions
-serialise on the GIL (4 tracking positions took 3.8x one). Per-job
-budgets are **data-derived** from the real crop dims (``_estimate_gpu_job_bytes`` /
-``_estimate_ram_job_bytes``); ``budget.default_*`` is the flat fallback only when
-dims/frames are unknown. ``compute.gpu_mem_per_job_mb`` (>0) overrides the VRAM
-budget; a negative one reads as auto, with a warning.
+On the GPU path the concurrency is ``min(VRAM, cores, RAM)``: ``_auto_gpu_jobs``
+([INV-16]), ``_cpu_pack`` ([INV-17]) and ``_auto_ram_jobs`` ([INV-18]). The plan
+also holds the fractional ``num_gpus``, the hard VRAM cap per worker ([INV-14]) and
+the RAM budget that ``run_jobs_parallel`` takes as ``ram_per_job_bytes``.
+
+Off the GPU path it returns ``cpu_fallback_cap`` workers, sized by RAM, on
+``cpu_fallback_backend``. Threads, the default, suit work that releases the GIL,
+such as torch. A stage whose CPU path is pure Python or numpy passes ``None`` (the
+configured backend), or its positions run one after another.
+
+Budgets per job come from the crop's size and frame count. ``budget.default_*`` is
+used only when those are unknown. ``compute.gpu_mem_per_job_mb`` above 0 replaces
+the VRAM budget; a negative one reads as auto, with a warning.
 
 ### `_helpers._ram_admission`
 
@@ -424,20 +402,19 @@ def _ram_admission(config: Mapping[str, Any] | None) -> tuple[float, int]
 
 ``(ram_headroom_frac, reserve_bytes)`` for host-RAM admission ([INV-18]).
 
-The one read of the two shared-box knobs, for ``run_jobs_parallel``,
-``_plan_gpu_execution`` and bio2tiff. ``ram_headroom_frac: 0`` is a real
-setting, not "unset": no share of free RAM, so ``_auto_ram_jobs`` admits its
-one-job floor alone — one job at a time. Only ``None`` or a missing key takes
-the fallback (0.75, and no reserve). A reserve that is not a number reads as
-the shipped reserve, never as none: a typo must not turn the shared-box
-courtesy off. So does a NaN or infinite one, named: ``int``
-raised on it, stopping every stage that sizes by RAM. A NaN or
-infinite headroom is named and read as the fallback: a NaN one took the one-job
-floor unnamed, an infinite one raised in ``_auto_ram_jobs``. A
-reserve too large to count in bytes reads as an infinite one does.
-A finite value out of range reads as its infinite neighbour does, named: a
-headroom above 1 admitted more than the free RAM, a negative one took the
-one-job floor, and a negative reserve was no reserve.
+The one read of the two settings, for ``run_jobs_parallel``, ``_plan_gpu_execution``
+and bio2tiff.
+
+``ram_headroom_frac``: unset (``None`` or a missing key) takes 0.75. ``0`` is a real
+setting and means one job at a time.
+
+``ram_reserve_gb``: unset means no reserve.
+
+A bad value is named in the log and read as follows:
+
+* a reserve that is not a number, is NaN, infinite or negative, or is too large to
+  count in bytes: the shipped default reserve, so a typo never removes it;
+* a headroom that is NaN, infinite, negative or above 1: 0.75.
 
 ### `_helpers.gpu_fft_module`
 

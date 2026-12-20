@@ -1,6 +1,6 @@
 # API: CLI
 
-*Generated from the source (v1.4.0, commit `v1.4.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.cli.completion`](#friendchipclicompletion)
 - [`friendchip.cli.describe`](#friendchipclidescribe)
@@ -73,7 +73,7 @@ The completion script for *shell*, generated from *parser*.
 
 ## `friendchip.cli.describe`
 
-`friendchip describe --json`: the tool's own description, derived.
+`friendchip describe --json`: the tool's own description.
 
 ### `cli.describe.DESCRIBE_JSON_SCHEMA`
 
@@ -182,6 +182,121 @@ ROWS_SHOWN = 40
 
 How many position x channel rows the text mapping prints; ``--json`` has them all.
 
+### `cli.import_tiffs.ImportRefused`
+
+```python
+class ImportRefused(Exception)
+    # constructor: __init__(
+    message: str,
+    *,
+    files: int = 0,
+    examples: Sequence[str] = (),
+    patterns: Sequence[str] = (),
+) -> None
+```
+
+Why an import stopped, in the command's words.
+
+``files``, ``examples`` and ``patterns`` are filled when no pattern was given:
+how many TIFFs the folder holds, some of their names, and the patterns that fit
+every one of them.
+
+### `cli.import_tiffs.PlannedImport`
+
+```python
+@dataclass(frozen=True)
+class PlannedImport
+    # constructor: __init__(
+    plan: TiffSetPlan,
+    mapping: dict[str, Any],
+    target: Path,
+    home: Path,
+    earlier: Mapping[str, Any],
+    channels: Mapping[str, str],
+    renamed: bool,
+) -> None
+```
+
+Fields:
+
+```python
+plan: TiffSetPlan
+mapping: dict[str, Any]  # The mapping as ``--json`` prints it; its ``problems`` say why nothing may be written.
+target: Path  # The ``.tiffset`` file the import writes, and the folder it is written in.
+home: Path
+earlier: Mapping[str, Any]  # What that file held before this import; empty on a first one.
+channels: Mapping[str, str]  # The channel names given with this import, and whether they change the config's.
+renamed: bool
+```
+
+An import mapped and checked, nothing written (`plan_import`).
+
+### `cli.import_tiffs.plan_import`
+
+```python
+def plan_import(
+    experiment: Path,
+    config: Mapping[str, Any],
+    folder: Path,
+    *,
+    pattern: str | None = None,
+    channels: Mapping[str, str] | Sequence[str] = (),
+    leave_out: Sequence[str] = (),
+    name: str | None = None,
+    pixel_size_um: float | None = None,
+    interval_min: float | None = None,
+) -> PlannedImport
+```
+
+Map a folder of TIFFs onto an experiment and check it. Nothing is written.
+
+The command and the webapp's form both plan here. Raises `ImportRefused` when
+there is no mapping to show; a mapping that may not be written carries the
+reasons in ``mapping["problems"]``.
+
+**Args:**
+
+- `experiment`: The experiment's folder.
+- `config`: The experiment's config; not changed.
+- `folder`: The folder holding the TIFFs.
+- `pattern`: How the names are spelled; ``None`` takes the last import's.
+- `channels`: What the channels in the names are, ``{"w1": "Phase"}``, or the command's ``w1=Phase`` flags.
+- `leave_out`: Positions and channels not to import; commas separate several.
+- `name`: What the exported files are called after; ``None`` keeps the last import's name, else the folder's.
+- `pixel_size_um`: Micrometres per pixel; ``None`` takes the last import's, else the files'.
+- `interval_min`: Minutes between two frames; ``None`` as for the pixel size.
+
+### `cli.import_tiffs.write_tiff_set`
+
+```python
+def write_tiff_set(ready: PlannedImport) -> None
+```
+
+Write the import's ``.tiffset``.
+
+**Args:**
+
+- `ready`: A planned import whose mapping has no problem.
+
+### `cli.import_tiffs.import_config_patch`
+
+```python
+def import_config_patch(
+    ready: PlannedImport,
+    config: Mapping[str, Any],
+) -> dict[str, Any]
+```
+
+What an import changes in the config, read back from the ``.tiffset`` it wrote.
+
+The same images under the same names keep the ranges and channels set since.
+Raises `ImportRefused` when the file cannot be read back.
+
+**Args:**
+
+- `ready`: The planned import, after `write_tiff_set`.
+- `config`: The experiment's config; not changed.
+
 ### `cli.import_tiffs.import_tiffs`
 
 ```python
@@ -192,7 +307,7 @@ Map a folder of TIFFs, then set the experiment up from it and export.
 
 **Args:**
 
-- `args`: The parsed ``import-tiffs`` arguments: ``config`` or ``source_dir`` (the experiment), ``folder`` and ``pattern`` (how the names are spelled), ``channel``, ``leave_out``, ``name``, ``pixel_size_um``, ``interval_min``, ``dry_run``, ``json`` and ``force``.
+- `args`: The parsed ``import-tiffs`` arguments: the experiment, ``folder`` and ``pattern`` (how the names are spelled), the mapping options, ``dry_run``, ``json`` and ``force``.
 
 ## `friendchip.cli.main`
 
@@ -261,7 +376,7 @@ was skipped before.
 
 **Args:**
 
-- `args`: The parsed ``montage-review`` arguments: ``config`` (the experiment's ``friendchip_config.json``), ``record`` with ``reviewer`` (``None`` = the login name) and ``from_sheet`` (the filled sheet to record), ``sheet`` with ``overwrite`` (write the blank verdict sheet), and ``json`` (print the strip list as JSON). ``record`` wins over ``sheet``; neither lists the strips.
+- `args`: The parsed ``montage-review`` arguments. ``record`` (with ``reviewer`` and ``from_sheet``) wins over ``sheet``; neither lists the strips, with ``json`` as JSON.
 
 ### `cli.main.status`
 
@@ -284,7 +399,7 @@ cached for this user; it reads that cache and asks nothing.
 
 **Args:**
 
-- `args`: The parsed ``status`` arguments: ``config`` (the experiment's ``friendchip_config.json``, whose location is checked against its ``source_directory``), ``all`` (also list stages with no report) and ``json`` (print the ``friendchip.status/2`` document instead of the table, with the same exit code).
+- `args`: The parsed ``status`` arguments: ``config``, ``all`` (also list stages with no report) and ``json`` (print the ``friendchip.status/2`` document, with the same exit code).
 
 ### `cli.main.completion_command`
 
@@ -335,7 +450,7 @@ pipeline script. Idempotent; safe to re-run.
 
 **Args:**
 
-- `args`: The parsed ``migrate`` arguments; only ``config`` is read (the experiment's ``friendchip_config.json``, refused unless it sits at its own ``source_directory``). The previous file is kept as ``.json.old`` when a key or value changes (a key-order-only re-save keeps none).
+- `args`: The parsed ``migrate`` arguments; only ``config`` is read, at its own ``source_directory``. The old file is kept as ``.json.old`` when a value changes.
 
 ### `cli.main.RE_ANALYSE_HINT`
 
@@ -405,35 +520,29 @@ def run_reanalyse_command(args: argparse.Namespace) -> int
 def run_cleanup_command(*, apply: bool = False, config_path: str | None = None) -> int
 ```
 
-Reap the temp directories a SIGKILLed run left behind.
+Remove the temporary files a killed run left behind.
 
-Directories only, and that is the design: the ``native`` backend's workers watch
-for their driver disappearing and retire themselves within seconds, so a killed
-run strands no fleet the way Ray's detached raylet did — and nothing can tell a
-spawned ``multiprocessing`` child of ours from a co-tenant's on a shared box.
-The legacy Ray sweep was removed in 2026-08 once every machine
-that could still hold such debris had been checked clear.
+Files and directories only: ``native`` workers stop by themselves when their driver
+is gone, and nothing can tell one of them from another user's process.
 
-With ``--config`` it also sweeps that experiment for mask, TIFF and denoised
-directories belonging to a channel the sheet declares holds no strain — a monoculture position should not
-have the missing channel's directory at all, and 44 positions carried 27,656 such
-files from before segmentation refused to write them. Those positions are
-complete, so no batch will re-segment them; this is the door that clears them.
-It also takes the per-split tracking folders a re-track over the whole movie left
-beside the new tree, once that tree's lineage is built: about 11 GB on
-one experiment, and nothing reads them. And the stale split cuts
-(``lineage/splits/<split>/``) of splits ``growth_analysis.selected_splits``
-leaves out, which every stage refuses and none cuts again.
+With ``--config`` it also sweeps that experiment for:
 
-Dry-run by default; ``--apply`` deletes.
+* mask, TIFF and denoised folders of a channel the sheet says holds no strain;
+* macOS junk, orphaned temps and staging directories;
+* the per-split tracking folders that a whole-movie tracking replaced;
+* stale cuts (``lineage/splits/<split>/``) of splits that
+  ``growth_analysis.selected_splits`` leaves out.
 
-Returns 1 when ``--apply`` left something behind: removal is confirmed against
-disk, and a directory still there means the caller did not get the space back. A dry run always returns 0.
+With a config, the temps are listed but never removed while a live run holds the
+config. The tracking folders and the cuts are held back too.
+
+A dry run unless ``--apply``. Returns 1 when ``--apply`` left something behind,
+checked on disk. A dry run returns 0.
 
 **Args:**
 
 - `apply`: Delete what is found (``--apply``); ``False`` lists it only.
-- `config_path`: Path to one experiment's ``friendchip_config.json`` (``--config``); ``None`` sweeps the temp frame directories only. With one, that experiment's no-strain channel directories, macOS junk, orphaned writer temps, a killed run's staging directories, the superseded per-split tracking folders and the stale cuts of splits growth_analysis leaves out are swept too; the temps are listed but never removed while a live run holds the config, and the tracking folders and the cuts are held back the same way.
+- `config_path`: Path to one experiment's ``friendchip_config.json`` (``--config``), to sweep it as listed above. ``None`` sweeps the temporary frame directories only.
 
 ### `cli.main.run_verify_command`
 
