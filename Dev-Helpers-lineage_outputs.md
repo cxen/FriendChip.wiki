@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.lineage_outputs`
 
-*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -234,6 +234,16 @@ TRACK_STACK_H5_NAME = 'tracking_strack.h5'
 ```
 
 The label stack whose ``labels`` are relabelled to track ids, carrying the absolute-frame mapping as its ``frames`` dataset.
+
+### `_helpers.TableOlderThanItsLineage`
+
+```python
+class TableOlderThanItsLineage(ValueError)
+```
+
+An experiment's scope table was given by path, and a lineage table it was
+pooled from has been rebuilt since (`pooled_table_refusal`); nothing was
+written or removed.
 
 ### `_helpers.blank_absent_links`
 

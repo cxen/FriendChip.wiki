@@ -1,6 +1,6 @@
 # API: Runner helpers
 
-*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 The public names of `friendchip.runners._helpers`, by submodule. Each links to its full entry in the Developer reference, which also lists the underscore helpers.
 
@@ -327,7 +327,6 @@ Per-frame image utilities: TIFF reading, shift-and-crop, ECC stabilisation shift
 | Name | Summary |
 |---|---|
 | [`DEFAULT_DENOISING_METHOD`](Dev-Helpers-imaging#_helpersdefault_denoising_method) |  |
-| [`DENOISED_DIR_NAME`](Dev-Helpers-imaging#_helpersdenoised_dir_name) | Where denoising writes, under the experiment: ``Denoised_images/<method dir>/PosNN/<Channel>/``. |
 | [`DENOISED_NOT_QUANTITATIVE`](Dev-Helpers-imaging#_helpersdenoised_not_quantitative) | Denoised frames are for SEGMENTATION, never for measuring fluorescence. |
 | [`DENOISING_METHODS`](Dev-Helpers-imaging#_helpersdenoising_methods) |  |
 | [`DENOISING_METHOD_ALIASES`](Dev-Helpers-imaging#_helpersdenoising_method_aliases) | Accepted spellings for a denoising method, mapped to the canonical key. |
@@ -402,6 +401,7 @@ Where a split's lineage outputs are: (position, channel, split) to its files.
 | [`SPLIT_CUT_RULE`](Dev-Helpers-lineage_outputs#_helperssplit_cut_rule) | The cut rule's name in that record: rule P, a split's statistics from its own frames only. |
 | [`SplitLineage`](Dev-Helpers-lineage_outputs#_helperssplitlineage) | One (position, channel, split)'s lineage outputs. |
 | [`TRACK_STACK_H5_NAME`](Dev-Helpers-lineage_outputs#_helperstrack_stack_h5_name) | The label stack whose ``labels`` are relabelled to track ids, carrying the absolute-frame mapping as its ``frames`` dataset. |
+| [`TableOlderThanItsLineage`](Dev-Helpers-lineage_outputs#_helperstableolderthanitslineage) | An experiment's scope table was given by path, and a lineage table it was pooled from has been rebuilt since (`pooled_table_refusal`); nothing was written or removed. |
 | [`blank_absent_links`](Dev-Helpers-lineage_outputs#_helpersblank_absent_links) | A lineage table whose links name only tracks it still has rows of, in place. |
 | [`channel_lineages`](Dev-Helpers-lineage_outputs#_helperschannel_lineages) | Every split's lineage outputs for one (position, channel), as handles. |
 | [`current_time_files`](Dev-Helpers-lineage_outputs#_helperscurrent_time_files) | ``(files, refused)``: the time-course files that still describe the tracking on disk, and ``{folder under source_dir: why}`` for the ones that do not. |
@@ -509,6 +509,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`DEFAULT_FLUOR_CHANNELS`](Dev-Helpers-scope#_helpersdefault_fluor_channels) | The two fluorescence channels every growth analysis defaults to. |
 | [`DEFAULT_FLUX_LINE_DEPTH_FRAC`](Dev-Helpers-scope#_helpersdefault_flux_line_depth_frac) |  |
 | [`DEFAULT_INTERFACE_THRESHOLDS`](Dev-Helpers-scope#_helpersdefault_interface_thresholds) | The share of a cell's disk the partner must cover for the cell to be AT the interface at each distance (µm), absent any config. |
+| [`DENOISED_DIR_NAME`](Dev-Helpers-scope#_helpersdenoised_dir_name) | Where denoising writes, under the experiment: ``Denoised_images/<method dir>/PosNN/<Channel>/``. |
 | [`DISTANCE_DIR`](Dev-Helpers-scope#_helpersdistance_dir) |  |
 | [`ExperimentStyle`](Dev-Helpers-scope#_helpersexperimentstyle) | The colour/label vocabulary of one experiment, built from its sheet. |
 | [`FAMILY_COLOURS`](Dev-Helpers-scope#_helpersfamily_colours) | A spectral family's colour, for a channel whose name spells a family but no fluorophore above: ``Green`` / ``Red`` (the shipped demo's neutral names), ``mScarlet``, ``Cy5``. |
@@ -657,6 +658,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`test_frame_window`](Dev-Helpers-scope#_helperstest_frame_window) | The frames ``--test`` analyses **within one split**. |
 | [`test_scope_positions`](Dev-Helpers-scope#_helperstest_scope_positions) | Which positions ``--test`` touches — the ONE door for every growth stage. |
 | [`undeclared_split_rows`](Dev-Helpers-scope#_helpersundeclared_split_rows) | ``(frame, left_out)``: a table holding every split in its body, less the rows of a split the config no longer declares, and those splits' labels. |
+| [`unread_table_lines`](Dev-Helpers-scope#_helpersunread_table_lines) | The lines naming the lineage tables data_quality's advisory checks went on without, as its message and ``friendchip status`` both word them; none when every table was read. |
 | [`unscoped_analysis_root`](Dev-Helpers-scope#_helpersunscoped_analysis_root) | The experiment analysis directory that makes a growth table given by path a refusal, or ``None`` when it is not one. |
 | [`uses_legacy_cropped_tree`](Dev-Helpers-scope#_helpersuses_legacy_cropped_tree) | Whether the experiment's frames come from the legacy pre-cropped tree. |
 | [`with_chambers`](Dev-Helpers-scope#_helperswith_chambers) | ``names`` with each image that has chambers replaced by its chambers. |

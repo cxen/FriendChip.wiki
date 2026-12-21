@@ -1,6 +1,6 @@
 # API: CLI
 
-*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.cli.completion`](#friendchipclicompletion)
 - [`friendchip.cli.describe`](#friendchipclidescribe)
@@ -263,8 +263,8 @@ reasons in ``mapping["problems"]``.
 - `channels`: What the channels in the names are, ``{"w1": "Phase"}``, or the command's ``w1=Phase`` flags.
 - `leave_out`: Positions and channels not to import; commas separate several.
 - `name`: What the exported files are called after; ``None`` keeps the last import's name, else the folder's.
-- `pixel_size_um`: Micrometres per pixel; ``None`` takes the last import's, else the files'.
-- `interval_min`: Minutes between two frames; ``None`` as for the pixel size.
+- `pixel_size_um`: Micrometres per pixel, a number above 0; ``None`` takes the last import's, else the files'.
+- `interval_min`: Minutes between two frames, a number above 0; ``None`` as for the pixel size.
 
 ### `cli.import_tiffs.write_tiff_set`
 

@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.scope`
 
-*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -189,6 +189,14 @@ DEFAULT_INTERFACE_THRESHOLDS: dict[float, float] = {5.0: 0.1, 10.0: 0.2, 15.0: 0
 ```
 
 The share of a cell's disk the partner must cover for the cell to be AT the interface at each distance (µm), absent any config. CHOSEN by the user 2026-10-01: roughly the closest QUARTER of cells at every distance, each value the partner fraction that keeps that quarter, rounded. One cut for every distance would not do: a wider disk holds more of the cell's own colony, so a uniform cut admits cells ever deeper in it as the distance grows, and the interface population would change with the distance it is drawn at.
+
+### `_helpers.DENOISED_DIR_NAME`
+
+```python
+DENOISED_DIR_NAME = 'Denoised_images'
+```
+
+Where denoising writes, under the experiment: ``Denoised_images/<method dir>/PosNN/<Channel>/``. Here, not in imaging, so a command that loads no numpy can name it.
 
 ### `_helpers.DISTANCE_DIR`
 
@@ -3445,6 +3453,32 @@ no split declared, or no such column, every row stays.
 - `config`: The experiment config (a mapping; ``{}`` declares nothing).
 - `section`: The config section whose ``selected_splits`` the stage that wrote the table follows (``growth_analysis``).
 - `column`: The column naming each row's split (``split_label``).
+
+### `_helpers.unread_table_lines`
+
+```python
+def unread_table_lines(
+    config: Mapping[str, Any] | None,
+    *,
+    searches: Sequence[Mapping[str, Any]] = (),
+    crops_not_read: Sequence[str] = (),
+) -> list[str]
+```
+
+The lines naming the lineage tables data_quality's advisory checks went on
+without, as its message and ``friendchip status`` both word them; none when every table was read.
+
+One line for the medium switch and steady state, one search whose blocks
+list the same ``tables_not_read``: "judged without" them when either block
+was judged on the rest, "not judged" when neither was. One line for the
+crops not checked for a second chamber. Kept free of numpy, so ``status``
+runs where numpy cannot.
+
+**Args:**
+
+- `config`: The experiment config, for the chambers' shown names; `None` shows raw position names.
+- `searches`: The ``medium_switch`` and ``steady_state`` blocks of the verdict (or of the run's timeline); the first ``tables_not_read`` found is named.
+- `crops_not_read`: The ``crop_walls`` block's ``positions_not_read``.
 
 ### `_helpers.unscoped_analysis_root`
 

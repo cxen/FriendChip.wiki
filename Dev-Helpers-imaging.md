@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.imaging`
 
-*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -12,14 +12,6 @@ shift computation, and the denoising method dispatch (CPU only).
 ```python
 DEFAULT_DENOISING_METHOD = 'wavelet'
 ```
-
-### `_helpers.DENOISED_DIR_NAME`
-
-```python
-DENOISED_DIR_NAME = 'Denoised_images'
-```
-
-Where denoising writes, under the experiment: ``Denoised_images/<method dir>/PosNN/<Channel>/``.
 
 ### `_helpers.DENOISED_NOT_QUANTITATIVE`
 

@@ -1,6 +1,6 @@
 # API: Runners
 
-*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.runners.accessory_masks`](#friendchiprunnersaccessory_masks)
 - [`friendchip.runners.bio2tiff`](#friendchiprunnersbio2tiff)
@@ -42,6 +42,24 @@ ACCESSORY_MANIFEST_NAME = '_accessory_masks_job.json'
 ```python
 INPUTS_SCOPE = 'masks+outlines'
 ```
+
+### `runners.accessory_masks.config_refusal`
+
+```python
+def config_refusal(config: Mapping[str, Any]) -> str | None
+```
+
+Why the stage would refuse this config, or ``None``.
+
+The stage has no ``preview_resume``, so ``friendchip plan`` reads this
+instead and shows the refusal `run` makes. It asks what
+`run` asks, in its order: a stage optical flow does not need is switched
+off, never refused; a bad ``optical_flow.enabled`` is refused; then a
+``channels.selected`` of reporters only (`_reporters_only_refusal`).
+
+**Args:**
+
+- `config`: The experiment config; `optical_flow`, `acquisition.fluorescence_is_expression` and `channels.selected` are read.
 
 ### `runners.accessory_masks.run`
 
@@ -2304,15 +2322,6 @@ class OutputDirNamedLikeScope(ValueError)
 
 A fit by path was given an output directory inside a directory named
 like a scope; nothing was read further, written or removed.
-
-### `runners.growth_model.TableOlderThanItsLineage`
-
-```python
-class TableOlderThanItsLineage(ValueError)
-```
-
-An experiment's scope table was given by path, and a lineage table it was
-pooled from has been rebuilt since; nothing was written or removed.
 
 ### `runners.growth_model.scope_named_output_refusal`
 
@@ -4643,15 +4652,6 @@ before anything is written or removed, as growth-model refuses one; so is a ``<r
 - `out_root`: The directory each scope's ``growth_significance_multi/`` would go under; ``None`` is the table's analysis root.
 - `has_scope_column`: Whether the table carries a ``scope`` column; a table that does not is never refused here.
 
-### `runners.growth_significance_multi.TableOlderThanItsLineage`
-
-```python
-class TableOlderThanItsLineage(ValueError)
-```
-
-An experiment's scope table was given by path, and a lineage table it was
-pooled from has been rebuilt since; nothing was written or removed.
-
 ### `runners.growth_significance_multi.run_from_paths`
 
 ```python
@@ -5914,12 +5914,6 @@ RESUMES_WORK = True
 
 Does a re-run of this stage SKIP work that is already complete? Read by ``friendchip plan``; declared, not inferred by symbol grep. Kept honest by a rule in the maintainers' test suite.
 
-### `runners.segmentation.OMNIPOSE_DIR_SUFFIX`
-
-```python
-OMNIPOSE_DIR_SUFFIX = '_omnipose'
-```
-
 ### `runners.segmentation.OMNIPOSE_BUILTIN_MODELS`
 
 ```python
@@ -6207,70 +6201,6 @@ Carried identity: a Phase cell on a frame with no fluorescence is linked to the 
 ```python
 CARRY_LINK_COVER = 0.3
 ```
-
-### `runners.segmentation.AbsentChannelReport`
-
-```python
-@dataclass
-class AbsentChannelReport
-    # constructor: __init__(
-    applied: bool = False,
-    found: list[tuple[Path, int]] = list(),
-    skipped: list[tuple[Path, str]] = list(),
-    removed: list[tuple[Path, int]] = list(),
-    failures: list[tuple[Path, str]] = list(),
-) -> None
-```
-
-Fields:
-
-```python
-applied: bool = False
-found: list[tuple[Path, int]] = field(default_factory=list)
-skipped: list[tuple[Path, str]] = field(default_factory=list)
-removed: list[tuple[Path, int]] = field(default_factory=list)
-failures: list[tuple[Path, str]] = field(default_factory=list)
-```
-
-What `sweep_absent_channel_masks` found, and once applied what became of it.
-
-``found`` is the candidate list, ``(directory, file count)``: what a dry run
-would remove. ``removed`` and ``failures`` are the outcome, confirmed against
-disk, the same shape as `MacosJunkReport` and `OrphanTempReport`: a directory
-still on disk after its removal is a failure ``(directory, reason)``, never a
-warning left out of the count. ``skipped`` is ``(directory,
-reason)`` for a directory that would be found but is reached through a
-symbolic link: listed as left, never removed.
-
-### `runners.segmentation.sweep_absent_channel_masks`
-
-```python
-def sweep_absent_channel_masks(
-    config: Mapping[str, Any],
-    *,
-    apply: bool = False,
-) -> AbsentChannelReport
-```
-
-Folders on disk for a channel that the sample sheet says holds no strain.
-
-Covers masks, exported TIFFs (``Tiff/PosNN/<channel>``) and denoised copies. The
-stages no longer write them, and this finds the ones an earlier run left.
-It reads the same declaration as `_process_position`.
-
-``found`` lists ``(directory, file count)``. It deletes real masks, so it is a dry
-run unless ``apply``: read the list first. Once applied, a folder that is still on
-disk is in ``failures``, with the error.
-
-A folder reached through a symbolic link is in ``skipped`` with the reason and is
-never removed (`reached_through_link`), because a scratch copy may link
-into the real experiment. The check starts at the first folder below the experiment,
-or at each position folder when the Tiff root is the experiment folder itself. Folders above those are what the config names, and are not checked.
-
-**Args:**
-
-- `config`: The experiment config (the loaded `friendchip_config.json`); `paths.source_directory`, the TIFF root and the sample sheet's per-position channel declaration are read.
-- `apply`: When true, delete each directory found and record it in ``removed`` or ``failures``; when false (the default), delete nothing.
 
 ### `runners.segmentation.run`
 

@@ -1,7 +1,8 @@
 # API: Top-level modules
 
-*Generated from the source (v1.5.0, commit `v1.5.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
+- [`friendchip.absent_channels`](#friendchipabsent_channels)
 - [`friendchip.batch`](#friendchipbatch)
 - [`friendchip.inspect`](#friendchipinspect)
 - [`friendchip.rclone`](#friendchiprclone)
@@ -9,6 +10,80 @@
 - [`friendchip.slurm`](#friendchipslurm)
 - [`friendchip.study`](#friendchipstudy)
 - [`friendchip.update_check`](#friendchipupdate_check)
+
+## `friendchip.absent_channels`
+
+Find the folders of a channel that the sample sheet says holds no strain.
+
+### `absent_channels.OMNIPOSE_DIR_SUFFIX`
+
+```python
+OMNIPOSE_DIR_SUFFIX = '_omnipose'
+```
+
+### `absent_channels.AbsentChannelReport`
+
+```python
+@dataclass
+class AbsentChannelReport
+    # constructor: __init__(
+    applied: bool = False,
+    found: list[tuple[Path, int]] = list(),
+    skipped: list[tuple[Path, str]] = list(),
+    removed: list[tuple[Path, int]] = list(),
+    failures: list[tuple[Path, str]] = list(),
+) -> None
+```
+
+Fields:
+
+```python
+applied: bool = False
+found: list[tuple[Path, int]] = field(default_factory=list)
+skipped: list[tuple[Path, str]] = field(default_factory=list)
+removed: list[tuple[Path, int]] = field(default_factory=list)
+failures: list[tuple[Path, str]] = field(default_factory=list)
+```
+
+What `sweep_absent_channel_masks` found, and once applied what became of it.
+
+``found`` is the candidate list, ``(directory, file count)``: what a dry run
+would remove. ``removed`` and ``failures`` are the outcome, confirmed against
+disk, the same shape as `MacosJunkReport` and `OrphanTempReport`: a directory
+still on disk after its removal is a failure ``(directory, reason)``, never a
+warning left out of the count. ``skipped`` is ``(directory,
+reason)`` for a directory that would be found but is reached through a
+symbolic link: listed as left, never removed.
+
+### `absent_channels.sweep_absent_channel_masks`
+
+```python
+def sweep_absent_channel_masks(
+    config: Mapping[str, Any],
+    *,
+    apply: bool = False,
+) -> AbsentChannelReport
+```
+
+Folders on disk for a channel that the sample sheet says holds no strain.
+
+Covers masks, exported TIFFs (``Tiff/PosNN/<channel>``) and denoised copies. The
+stages no longer write them, and this finds the ones an earlier run left.
+It reads the same declaration as segmentation's per-position run.
+
+``found`` lists ``(directory, file count)``. It deletes real masks, so it is a dry
+run unless ``apply``: read the list first. Once applied, a folder that is still on
+disk is in ``failures``, with the error.
+
+A folder reached through a symbolic link is in ``skipped`` with the reason and is
+never removed (`reached_through_link`), because a scratch copy may link
+into the real experiment. The check starts at the first folder below the experiment,
+or at each position folder when the Tiff root is the experiment folder itself. Folders above those are what the config names, and are not checked.
+
+**Args:**
+
+- `config`: The experiment config (the loaded `friendchip_config.json`); `paths.source_directory`, the TIFF root and the sample sheet's per-position channel declaration are read.
+- `apply`: When true, delete each directory found and record it in ``removed`` or ``failures``; when false (the default), delete nothing.
 
 ## `friendchip.batch`
 
@@ -1525,6 +1600,22 @@ SIGNIFICANCE_MULTI = 'growth_significance_multi'
 
 The directory, under each scope's, that `growth-significance-multi` writes.
 
+### `study.GROWTH_MODEL`
+
+```python
+GROWTH_MODEL = 'growth_model'
+```
+
+The directory, under each scope's, that `growth-model --base-dir <study>` writes.
+
+### `study.ANALYSIS_COMMANDS`
+
+```python
+ANALYSIS_COMMANDS: dict[str, str] = ...
+```
+
+Each analysis made from the aggregate, and the command that remakes it.
+
 ### `study.MANIFEST_ANALYSES_KEY`
 
 ```python
@@ -1602,6 +1693,15 @@ verdict: str
 ```
 
 *No docstring.*
+
+#### `study.AnalysisStatus.command`
+
+```python
+@property
+command: str
+```
+
+The `friendchip` command that remakes it from the aggregate.
 
 ### `study.study_status`
 
@@ -1835,8 +1935,9 @@ def latest_release() -> ReleaseInfo | None
 The latest published release, from the cache, or asked of GitHub when
 the cache is older than :data:`CACHE_TTL_S`.
 
-A kept answer older than this install and given to another one is asked
-again within the day (`_outdated`). A failed request keeps the release the
+A kept answer older than this install and not given to it is asked again
+within the day (`_outdated`); the same answer given again adds this install
+to the ones it was given to. A failed request keeps the release the
 cache already held, for every install it still holds for, and records the
 attempt, so it is not repeated within the day. ``None`` while the check is
 off (:func:`disabled_reason`) or when no release is known. Never raises.
