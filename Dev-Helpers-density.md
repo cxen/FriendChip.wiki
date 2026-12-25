@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.density`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -138,6 +138,14 @@ OUTSIDE_CHAMBER_RULE = 'rint-centroid-outside-chamber-window/v1'
 ```
 
 The rule a lineage row is left out of every analysis by: its rounded centroid (`centroid_pixels`) lies past a measured wall, outside the pixels `chamber_bounds` keeps. The density disks clip to the same pixels.
+
+### `_helpers.PERIMETER_DEFINITION`
+
+```python
+PERIMETER_DEFINITION = 'perimeter-edt/within-a-distance/both-strain-denominator/v1'
+```
+
+How `perimeter_profile` measures a neighbourhood, for a record that stores one.
 
 ### `_helpers.PROXIMITY_CSV_NAME`
 
@@ -345,7 +353,12 @@ A cell straddling the wall line keeps its row while its centre is inside.
 def own_fraction_column(radius_um: float) -> str
 ```
 
-*No docstring.*
+The proximity table's column for the share of a cell's surroundings its own strain
+covers.
+
+**Args:**
+
+- `radius_um`: The radius of the surroundings, in µm.
 
 ### `_helpers.partner_fraction_column`
 
@@ -353,7 +366,50 @@ def own_fraction_column(radius_um: float) -> str
 def partner_fraction_column(radius_um: float) -> str
 ```
 
-*No docstring.*
+The proximity table's column for the share of a cell's surroundings the other
+strain covers.
+
+**Args:**
+
+- `radius_um`: The radius of the surroundings, in µm.
+
+### `_helpers.perimeter_profile`
+
+```python
+def perimeter_profile(
+    own_labels: np.ndarray,
+    partner_labels: np.ndarray,
+    cell_labels: np.ndarray,
+    *,
+    step_px: float,
+    n_steps: int,
+    bounds: tuple[int, int, int, int] | None = None,
+) -> tuple[np.ndarray, np.ndarray]
+```
+
+``(partner, both)`` pixels WITHIN each distance of each cell's own outline.
+
+Dal Co et al. (2020) measure a neighbourhood from the cell's perimeter, so this
+counts outward from the cell's own pixels rather than from its centroid
+(`neighbourhood_counts`). Both arrays are cumulative and aligned with
+``cell_labels``: step ``k`` holds every pixel whose distance to the nearest pixel of
+the cell is in ``(0, (k + 1) · step_px]``. The cell's own pixels sit at distance 0
+and are never counted, as in the authors' deposited data. Distances are exact
+pixel-centre ones, so a pixel touching the cell lies at 1. Pixels past ``bounds``
+are left out, and a label absent from the frame gets zeros.
+
+**Args:**
+
+- `own_labels`: The focal cells' channel label image for this frame (2-D ints).
+- `partner_labels`: The other channel's label (or mask) image for this frame.
+- `cell_labels`: The focal cells' label ids in ``own_labels``.
+- `step_px`: The width of one distance step, in pixels (> 0).
+- `n_steps`: How many steps to measure; the reach is ``step_px · n_steps``.
+- `bounds`: The chamber's pixels (`chamber_bounds`); ``None`` is the whole frame.
+
+**Raises:**
+
+- `ValueError`: ``step_px`` is not positive, or ``n_steps`` is not positive.
 
 ### `_helpers.rows_outside_chamber`
 

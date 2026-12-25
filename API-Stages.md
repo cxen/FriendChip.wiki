@@ -1,6 +1,6 @@
 # API: Stages
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.stages.base`](#friendchipstagesbase)
 - [`friendchip.stages.registry`](#friendchipstagesregistry)
@@ -25,7 +25,7 @@ severity: str = 'error'
 path: str = ''
 ```
 
-*No docstring.*
+One reason a stage cannot run with this config, and the key it concerns.
 
 ### `stages.base.ResumePreview`
 
@@ -123,7 +123,7 @@ resumes_work: bool = False  # True when a re-run SKIPS work already complete; Fa
 resume_preview: ResumePreview | None = None  # The NUMBERS behind ``resumes_work``, when the runner can produce them. ``None`` means the runner exposes no ``preview_resume``, which is a different fact from "nothing to skip" and is reported as such.
 ```
 
-*No docstring.*
+What a stage would run and check, and whether a re-run skips finished work.
 
 ### `stages.base.StageResult`
 
@@ -147,7 +147,7 @@ message: str = ''
 details: dict[str, Any] = field(default_factory=dict)
 ```
 
-*No docstring.*
+How a stage ended: its return code (0 is success), its message and its details.
 
 ### `stages.base.DISABLED_REASON`
 
@@ -268,14 +268,15 @@ runner_module: str
 upstream_path: str | None = None
 notify_plots: bool = False  # Whether the stage attaches figures to its notification. Off by default: a stage's text message goes out alone. A stage that opts in attaches the figures its runner names in `details["notification_plots"]`, never its `key_plots`, which stay the full record in the report. Only growth_analysis opts in, with its headline figure, one per split (user: one reanalysis of a 3-split experiment sent 256 figures in 29 albums, most runners passing every PNG they wrote). data_quality was the first stage opted out, for its per-position montages.
 env: str = ''  # The pixi environment the stage runs in. `run_pipeline.sh`'s order (PIPELINE_STAGE_ORDER) names it too, and a test holds the two equal; `batch` and `describe` read it from here.
-output_root: str = ''  # Where the stage writes, relative to the experiment directory: ``PosNN`` / ``<Channel>`` / ``<scope>`` / ``<split>`` are placeholders and ``[…]`` is present only on a split experiment. Declared here so `describe` can say it without importing a runner; `OutputRootsMatchTheRunnersTests` holds every literal segment to a constant of the runner module.
+output_root: str = ''  # Where the stage writes, relative to the experiment directory: ``PosNN`` / ``<Channel>`` / ``<scope>`` / ``<split>`` are placeholders and ``[…]`` is present only on a split experiment (on tracking, lineage and proximity, only on one an older version tracked split by split). Declared here so `describe` can say it without importing a runner; `OutputRootsMatchTheRunnersTests` holds every literal segment to a constant of the runner module.
 requires_rois: bool = True  # Whether every selected position needs its cropping AND stabilisation rectangles. Every stage after the export crops on the fly or reads the crop for depth; a missing pair used to mean a silent full-frame run, so `validate_stage` refuses it. Only bio2tiff opts out.
 positions_selected_by: str | None = None  # The config key that selects this stage's positions when it is not ``positions.selected``. The CLI refuses ``--positions`` on such a stage, so a run that looks narrowed never exports everything under a narrowed report scope. Only bio2tiff sets it, as it exports the positions of the selected Mark-and-Find groups. Whether it should honour ``--positions`` instead is the user's decision.
 extra_split_roots: tuple[str, ...] = ()  # Split-bearing outputs the stage writes besides ``output_root``, spelled like it (``[<split>/]`` for a split folder, ``<split>`` in a file name). `split_output_roots` adds ``output_root`` itself when it holds a split.
 clears_unsplit_root: bool = False  # Whether `run_stage` also removes the flat files an unsplit run left beside ``output_root``'s split folders once splits are declared (`clear_unsplit_root_outputs`), matched against the runner's own ``_OUTPUT_GLOBS``, a ``_vs_cm`` dose name also under each factor of the sheet. Only for a stage whose run, with splits declared, writes nothing flat there: its splits come from the declared door and its globs name only its own files.
 ```
 
-*No docstring.*
+What FriendChip knows of a stage without importing it: its title, config section,
+runner, environment, inputs and output folder.
 
 #### `stages.registry.StageDefinition.split_output_roots`
 
@@ -320,7 +321,15 @@ The registered stage a name or alias stands for.
 def get_stage(name: str) -> StageDefinition
 ```
 
-*No docstring.*
+The definition of a stage, by its name or an accepted alias.
+
+**Args:**
+
+- `name`: The stage name.
+
+**Raises:**
+
+- `KeyError`: There is no such stage.
 
 ### `stages.registry.SWITCHED_STAGES`
 
@@ -359,7 +368,14 @@ def validate_stage(
 ) -> list[ConfigIssue]
 ```
 
-*No docstring.*
+Everything that stops a stage from running with this config; an empty list when
+nothing does.
+
+**Args:**
+
+- `config`: The experiment config.
+- `stage_name`: The stage to check.
+- `check_upstream`: Also require the folder the stage reads to exist.
 
 ### `stages.registry.stage_statuses`
 
@@ -367,7 +383,12 @@ def validate_stage(
 def stage_statuses(config: Mapping[str, Any]) -> dict[str, dict[str, Any]]
 ```
 
-*No docstring.*
+For each stage: its title, whether its required settings are filled in, and which
+are not.
+
+**Args:**
+
+- `config`: The experiment config.
 
 ### `stages.registry.plan_stage`
 
@@ -408,7 +429,17 @@ def run_stage(
 ) -> StageResult
 ```
 
-*No docstring.*
+Run one stage: check the config, call its runner, record the result and notify.
+
+A config the stage cannot use is refused before the runner is loaded. After a
+successful real run, outputs of splits the config no longer declares are removed.
+
+**Args:**
+
+- `config`: The experiment config.
+- `stage_name`: The stage to run.
+- `test`: Run the reduced test, whose outputs go under ``Verifications/`` and which leaves no report.
+- `progress_callback`: Called with each progress message.
 
 ### `stages.registry.verify_stage`
 
@@ -453,7 +484,11 @@ Pre-R4 location. Read-only: an experiment processed before the rename keeps show
 def report_directory(config: Mapping[str, Any]) -> Path | None
 ```
 
-*No docstring.*
+Where an experiment's stage reports lie, or ``None`` with no source directory.
+
+**Args:**
+
+- `config`: The experiment config.
 
 ### `stages.reports.legacy_report_directory`
 
@@ -461,7 +496,12 @@ def report_directory(config: Mapping[str, Any]) -> Path | None
 def legacy_report_directory(config: Mapping[str, Any]) -> Path | None
 ```
 
-*No docstring.*
+Where older versions kept an experiment's stage reports, or ``None`` with no
+source directory. Read, never written.
+
+**Args:**
+
+- `config`: The experiment config.
 
 ### `stages.reports.set_run_scope`
 
@@ -497,9 +537,17 @@ What part of a stage this process covers, or None for "all of it".
 
 An array task with no declared positions is STILL partial — SLURM_ARRAY_TASK_ID
 is proof that siblings exist, even if this task never learned their names.
-Such a task also records its array's size, so `status` can name a sibling
-that never wrote a report; a variable that is unset or not an
-integer is left out.
+Every array task also records its array's size, with or without
+``--positions``, so `status` can name a sibling that never wrote a report and tell one array from another; a variable that is
+unset or not an integer is left out.
+
+### `stages.reports.EARLIER_ARRAY_TASKS`
+
+```python
+EARLIER_ARRAY_TASKS = 'earlier_array_tasks'
+```
+
+The report key naming the array tasks whose reports this shard replaced. A re-run writes over the shard of the same positions (or task number), and with it went the proof that the first array's task had reported, and how it ended: `status` would call that task lost, and a complete array incomplete.
 
 ### `stages.reports.stage_report_path`
 
@@ -569,6 +617,14 @@ None outside a git checkout (`_git_state`); the version is always there.
 PROVENANCE ONLY: never a fingerprint input, so recording it redoes nothing
 and a split kept under the same inputs and settings stays kept.
 
+### `stages.reports.EXPORT_PART_TIMES`
+
+```python
+EXPORT_PART_TIMES = ...
+```
+
+The two parts of an export that later stages read, as its report says them apart: bio2tiff's ``details`` flag to the report's time field. The frames are everything in ``Tiff/`` but the clock, ``Tiff/_frame_times.json``.
+
 ### `stages.reports.write_stage_checkpoint`
 
 ```python
@@ -582,6 +638,7 @@ def write_stage_checkpoint(
     details: Mapping[str, Any] | None = None,
     ran_at: str | None = None,
     outputs_changed_at: str | None = None,
+    export_part_times: Mapping[str, str] | None = None,
     process: Mapping[str, Any] | None = None,
 ) -> Path | None
 ```
@@ -598,6 +655,7 @@ Write one stage report atomically; a write error is logged, never raised.
 - `details`: The stage's details; ``outputs_changed: False`` carries the previous report's ``outputs_changed_at`` forward.
 - `ran_at`: When the stage last ran over these outputs; default now. A ``verify`` passes the run's time.
 - `outputs_changed_at`: When the outputs last changed, overriding the ``outputs_changed`` rule; ``verify`` passes the run's value.
+- `export_part_times`: ``bio2tiff`` only: the run's ``frames_changed_at`` and ``clock_changed_at``, passed by ``verify``; default from the details.
 - `process`: The ``process`` block to record instead of this process's own, as ``verify`` passes the producing run's. An empty mapping records none.
 
 ### `stages.reports.REFUSED_BEFORE_WRITING`
@@ -642,7 +700,18 @@ def write_stage_result(
 ) -> Path | None
 ```
 
-*No docstring.*
+Record how a stage ended, for `friendchip status`.
+
+A run that succeeded while its own check found outputs missing is recorded as
+partial.
+
+**Args:**
+
+- `config`: The experiment config.
+- `result`: What the stage returned.
+- `checkpoint`: The word to record; ``None`` works it out from the result.
+
+**Returns:** The report file, or ``None`` with no source directory.
 
 ### `stages.reports.RUN_RECORDED_NO_DETAILS`
 
@@ -666,24 +735,24 @@ Write what ``friendchip verify`` found, keeping what the run recorded.
 A verification rebuilds no output. Its report has its own verdict and
 ``updated_at``, and keeps the rest of the whole-stage report:
 
-- after a run that succeeded: ``ran_at``, ``outputs_changed_at``, the ``process``
-  block and every detail. A run that recorded no details is marked
-  ``RUN_RECORDED_NO_DETAILS``;
+- after a run that succeeded: ``ran_at``, ``outputs_changed_at`` (with an export's
+  part times), the ``process`` block and every detail. A run that recorded no
+  details is marked ``RUN_RECORDED_NO_DETAILS``;
 - after a run that failed: ``ran_at``, ``outputs_changed_at`` and ``process``, not
   the details. A failed verification of a skip keeps them too;
 - after a run that never finished (``return_code: null``): ``ran_at`` and
-  ``process``. ``outputs_changed_at`` is dated now, because nothing records when the
-  killed run last wrote.
+  ``process``. ``outputs_changed_at`` is dated now: nothing records when the
+  killed run wrote.
 
 A missing ``process`` block stays absent.
 
 With no readable whole-stage report, or with a newer or unreadable ``--positions``
 report, the verification is a fresh record dated now. Its ``process`` block is the
-one every report on record agrees on (``_agreed_producer``), else absent.
+one every report agrees on (``_agreed_producer``), else absent.
 
 **Args:**
 
-- `config`: The experiment config; the report is read from and written under its ``source_directory`` (the previous report from the legacy location when only that one exists).
+- `config`: The experiment config; the report is read from and written under its ``source_directory`` (from the legacy location when only that one exists).
 - `result`: The verification's result; its ``details`` hold only ``verification``.
 
 ### `stages.reports.STATUS_NEVER_FINISHED`
@@ -785,6 +854,22 @@ running, unknown or not run), ``return_code``, ``message``, ``updated_at`` and:
 ```python
 STAGE_CONSUMES: dict[str, tuple[str, ...]] = ...
 ```
+
+### `stages.reports.CLOCK_ONLY_READERS`
+
+```python
+CLOCK_ONLY_READERS = frozenset({'growth_time_analysis', 'growth_of'})
+```
+
+The stages that read the export's clock (``Tiff/_frame_times.json``) and nothing else of it: a change of the frames reaches them through lineage or optical_flow.
+
+### `stages.reports.CLOCK_AND_FRAMES_READERS`
+
+```python
+CLOCK_AND_FRAMES_READERS = ...
+```
+
+The stages that read the clock and the frames. data_quality re-registers the masks on the frames and draws them; lineage_selection's records hold each chamber's wall as it was measured on the Phase frames; the other three measure it where no reading is recorded (`measure_back_walls`).
 
 ### `stages.reports.MOVIES_CELL_PAINT_SETTING`
 
@@ -1082,6 +1167,10 @@ read ``ok`` while a table still comes from inputs that no longer exist.
 For reporting only. No runner may read this ([INV-21]), and it starts no re-run: the
 user decides what to recompute.
 
+An export is judged by the part the stage reads: a re-run that changed only the
+clock (``Tiff/_frame_times.json``) names the stages that read it, and one that
+changed only the frames names the stages that read those.
+
 A stage with no timestamp on either side gives no row, because nothing can be said
 about it.
 
@@ -1167,7 +1256,7 @@ older than the record names no manifest and is left out — no warning.
 SPLIT_RESUME_RECORDS: dict[str, str] = ...
 ```
 
-The stages that keep a split whose record still matches its inputs and settings, and the record each keeps per split. The two movie stages keep one record per split folder, an entry per movie in it.
+The stages that keep a split whose record still matches its inputs and settings, and the record each keeps per split. The two movie stages keep one record per split folder, an entry per movie in it. The radius sweep's is the record of what was drawn from it, the last a split is given.
 
 ### `stages.reports.splits_from_other_code`
 

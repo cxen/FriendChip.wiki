@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.imaging`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -402,6 +402,7 @@ def _stab_shifts_from_config(
     tiff_root: Path,
     *,
     unreadable: list[Path] | None = None,
+    only_frame: int | None = None,
 ) -> list[tuple[float, float]] | None
 ```
 
@@ -413,6 +414,9 @@ Returns None when no stabilization_rect is configured for this position.
 A frame that cannot be read gets ``(0, 0)`` — this run cannot do better —
 and is appended to *unreadable* when the caller passes a list, so a caller
 that caches can decline to persist a failure as a value.
+
+``only_frame`` measures that frame's shift alone, for a preview of it. Each shift
+is taken against the first frame and no other, so it is the shift a full pass gives.
 
 ### `_helpers._stab_shifts_with_frames`
 

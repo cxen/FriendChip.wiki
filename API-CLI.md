@@ -1,6 +1,6 @@
 # API: CLI
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.cli.completion`](#friendchipclicompletion)
 - [`friendchip.cli.describe`](#friendchipclidescribe)
@@ -136,7 +136,8 @@ entries whose control writes that key, or a section holding it.
 def stages() -> list[dict[str, Any]]
 ```
 
-*No docstring.*
+One entry per registered stage: its title, environment, config section, what it
+reads, where it writes, and its place in the pipeline and in `reanalyse`.
 
 ### `cli.describe.commands`
 
@@ -144,7 +145,14 @@ def stages() -> list[dict[str, Any]]
 def commands(parser: argparse.ArgumentParser) -> list[dict[str, Any]]
 ```
 
-*No docstring.*
+Every command of ``parser`` as ``{name, help, arguments}``.
+
+A command with commands of its own (``study``, ``notify``) also has
+``subcommands``, a list of the same shape.
+
+**Args:**
+
+- `parser`: The command-line parser to walk; one without subcommands gives ``[]``.
 
 ### `cli.describe.layout`
 
@@ -152,7 +160,8 @@ def commands(parser: argparse.ArgumentParser) -> list[dict[str, Any]]
 def layout() -> dict[str, Any]
 ```
 
-*No docstring.*
+Where an experiment's files lie: the config, the analysis folders and tables, the
+names of the scopes at the default distances, and the rules for reading them.
 
 ### `cli.describe.describe`
 
@@ -160,7 +169,12 @@ def layout() -> dict[str, Any]
 def describe(parser: argparse.ArgumentParser) -> dict[str, Any]
 ```
 
-*No docstring.*
+Everything `friendchip describe --json` prints: the stages, the commands and their
+flags, the config keys, the help of the settings and the output layout.
+
+**Args:**
+
+- `parser`: The command-line parser, read for the commands and their flags.
 
 ## `friendchip.cli.import_tiffs`
 
@@ -343,7 +357,16 @@ and break them without changing any behaviour worth changing.
 def configure(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip configure`: write the experiment's config and open the webapp on it.
+
+With ``--template`` or ``--init-only`` the config is first made from a template or
+the defaults; ``--init-only`` stops there.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when the webapp closed or the config was written, 1 when it was refused.
 
 ### `cli.main.STATUS_NEVER_RUN_MESSAGE`
 
@@ -437,7 +460,16 @@ prints JSON rather than guess at a human layout.
 def validate(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip validate`: name what stops a stage from running, without running it.
+
+It also reports how far the config is behind the installed version and what the
+sample sheet leaves unclear.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when nothing stops the stages asked about, non-zero otherwise.
 
 ### `cli.main.migrate`
 
@@ -465,7 +497,14 @@ RE_ANALYSE_HINT = 'friendchip reanalyse --config <config>'
 def print_plan(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip plan`: print, as JSON, what each stage would check and run, and what a
+re-run would skip.
+
+The summary for a person goes to stderr. Nothing is run or written.
+
+**Args:**
+
+- `args`: The parsed command line.
 
 ### `cli.main.run_stage_command`
 
@@ -474,7 +513,15 @@ def print_plan(args: argparse.Namespace) -> int
 def run_stage_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+Run one pipeline stage, the command behind `friendchip <stage>`.
+
+With ``--interactive`` a missing config is created first.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** The stage's return code; 1 when the command was refused before it ran.
 
 ### `cli.main.run_movies_command`
 
@@ -482,7 +529,14 @@ def run_stage_command(args: argparse.Namespace) -> int
 def run_movies_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip movies`: render the timelapse movies the config's ``movies`` section
+describes.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** The renderer's return code; 1 when there is no config.
 
 ### `cli.main.run_single_track_movie_command`
 
@@ -490,7 +544,14 @@ def run_movies_command(args: argparse.Namespace) -> int
 def run_single_track_movie_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip single-track-movie`: draw one cell's track as a two-panel movie, or
+three tracks as images with ``--multi-track``.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** The renderer's return code; 1 when there is no config.
 
 ### `cli.main.generate_slurm_command`
 
@@ -498,7 +559,17 @@ def run_single_track_movie_command(args: argparse.Namespace) -> int
 def generate_slurm_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip generate-slurm`: write the cluster scripts beside the experiment's
+config.
+
+A flag wins over the config's ``slurm`` section. The cluster path is worked out
+from the two share roots when it is not given.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when the scripts were written, 1 with the reason otherwise.
 
 ### `cli.main.GROWTH_ANALYSIS_STAGES`
 
@@ -512,7 +583,15 @@ GROWTH_ANALYSIS_STAGES = tuple(stage for _env, stage in GROWTH_ANALYSIS_STAGE_OR
 def run_reanalyse_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip reanalyse`: run every growth analysis in order on one experiment.
+
+It stops at the first stage that fails unless ``--keep-going`` is given.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when every stage succeeded, non-zero otherwise.
 
 ### `cli.main.run_cleanup_command`
 
@@ -550,7 +629,14 @@ checked on disk. A dry run returns 0.
 def run_verify_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip verify`: check that a stage's outputs are on disk and belong to the
+current settings.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when they are, 1 with what is missing or stale otherwise.
 
 ### `cli.main.EXPERIMENT_CONFIG_LEVELS_UP`
 
@@ -566,7 +652,16 @@ How many directories up from a table `growth-model --growth-data` looks for the 
 def run_growth_model_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip growth-model`: fit the dose-response curve to a pooled table or to one
+experiment's growth table.
+
+Each scope the table holds is fitted on its own.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when the fits were written or no dose applies, non-zero otherwise.
 
 ### `cli.main.run_growth_significance_multi_command`
 
@@ -574,7 +669,14 @@ def run_growth_model_command(args: argparse.Namespace) -> int
 def run_growth_significance_multi_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip growth-significance-multi`: test growth across the experiments of a
+pooled table, one scope at a time.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when the tests were written, non-zero otherwise.
 
 ### `cli.main.run_aggregate_command`
 
@@ -582,7 +684,16 @@ def run_growth_significance_multi_command(args: argparse.Namespace) -> int
 def run_aggregate_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip aggregate`: pool the growth tables of several experiments into one
+CSV.
+
+The experiments come from ``--base-dir``, ``--study`` or ``--roots``.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when the table was written, 1 with the reason otherwise.
 
 ### `cli.main.run_growth_database_command`
 
@@ -590,7 +701,16 @@ def run_aggregate_command(args: argparse.Namespace) -> int
 def run_growth_database_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip growth-database`: build the DuckDB database of several analysed
+experiments.
+
+It prints the tables and views made, and names every output it left out.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when the database was built, 1 with the reason otherwise.
 
 ### `cli.main.run_explore_command`
 
@@ -598,7 +718,14 @@ def run_growth_database_command(args: argparse.Namespace) -> int
 def run_explore_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip explore`: put the notebook of one experiment in its folder and print
+the commands that open it.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when the notebook was installed, 1 with the reason otherwise.
 
 ### `cli.main.run_notify_command`
 
@@ -606,7 +733,14 @@ def run_explore_command(args: argparse.Namespace) -> int
 def run_notify_command(args: argparse.Namespace) -> int
 ```
 
-*No docstring.*
+`friendchip notify`: find a Telegram chat id, send a test message, or report a
+finished cluster array.
+
+**Args:**
+
+- `args`: The parsed command line.
+
+**Returns:** 0 when the subcommand did its work, 1 otherwise.
 
 ### `cli.main.STAGE_SUMMARIES`
 
@@ -630,7 +764,7 @@ The top-level help's other groups: (heading, ((command, summary), ...)). With th
 def build_parser() -> argparse.ArgumentParser
 ```
 
-*No docstring.*
+The command-line parser of `friendchip`, with every command and flag.
 
 ### `cli.main.main`
 
@@ -638,7 +772,13 @@ def build_parser() -> argparse.ArgumentParser
 def main(argv: list[str] | None = None) -> int
 ```
 
-*No docstring.*
+Run one `friendchip` command and return its exit status.
+
+A config that is not JSON stops any command with one line and status 1.
+
+**Args:**
+
+- `argv`: The words after ``friendchip``; ``None`` reads the process's own.
 
 ## `friendchip.cli.self_update`
 

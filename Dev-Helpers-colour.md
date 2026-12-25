@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.colour`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -71,10 +71,9 @@ CSS named colours, and `transparent`.
 
 It answers ``None`` — never a colour — for anything it cannot read, because
 what an unreadable colour MEANS is the caller's decision, not the parser's.
-`movies._hex_to_rgb` used to answer WHITE for any string that was not exactly six
-hex digits, so an `#RRGGBBAA` value did not merely lose its alpha: it turned
-the channel white, which is the loudest possible wrong answer and silent.
-Nothing may reach that fallback again without saying so.
+A silent fallback to white is the loudest possible wrong answer: a channel
+would turn white for one unreadable value. Nothing may fall back without
+saying so.
 
 **Args:**
 

@@ -1,6 +1,6 @@
 # API: Webapp
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.webapp.blueprints`](#friendchipwebappblueprints)
 - [`friendchip.webapp.blueprints.bio2tiff`](#friendchipwebappblueprintsbio2tiff)
@@ -8,17 +8,20 @@
 - [`friendchip.webapp.blueprints.crop`](#friendchipwebappblueprintscrop)
 - [`friendchip.webapp.blueprints.fs`](#friendchipwebappblueprintsfs)
 - [`friendchip.webapp.blueprints.movies`](#friendchipwebappblueprintsmovies)
+- [`friendchip.webapp.blueprints.segmentation`](#friendchipwebappblueprintssegmentation)
 - [`friendchip.webapp.blueprints.settings`](#friendchipwebappblueprintssettings)
 - [`friendchip.webapp.blueprints.staging`](#friendchipwebappblueprintsstaging)
 - [`friendchip.webapp.blueprints.tracking`](#friendchipwebappblueprintstracking)
 - [`friendchip.webapp.busy`](#friendchipwebappbusy)
 - [`friendchip.webapp.channel_table`](#friendchipwebappchannel_table)
 - [`friendchip.webapp.detected`](#friendchipwebappdetected)
+- [`friendchip.webapp.segmentation_sidecar`](#friendchipwebappsegmentation_sidecar)
 - [`friendchip.webapp.server`](#friendchipwebappserver)
 - [`friendchip.webapp.settings_patches`](#friendchipwebappsettings_patches)
 - [`friendchip.webapp.staging`](#friendchipwebappstaging)
 - [`friendchip.webapp.tiff_import`](#friendchipwebapptiff_import)
 - [`friendchip.webapp.tracking_view`](#friendchipwebapptracking_view)
+- [`friendchip.webapp.training_pairs`](#friendchipwebapptraining_pairs)
 
 ## `friendchip.webapp.blueprints`
 
@@ -42,7 +45,11 @@ QUERY_TOKEN_ENDPOINTS = ...
 def register_blueprints(app: Flask) -> None
 ```
 
-*No docstring.*
+Add every page and request of the webapp to the application.
+
+**Args:**
+
+- `app`: The Flask application.
 
 ## `friendchip.webapp.blueprints.bio2tiff`
 
@@ -55,7 +62,7 @@ Bio2TIFF endpoints: file discovery, progress, and the [INV-10] single-run guard.
 def api_bio2tiff_files() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The raw files in the image folder.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_progress`
 
@@ -64,7 +71,7 @@ def api_bio2tiff_files() -> ResponseReturnValue
 def api_bio2tiff_progress() -> ResponseReturnValue
 ```
 
-*No docstring.*
+How much of the selected export is on disk.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_run_status`
 
@@ -73,7 +80,7 @@ def api_bio2tiff_progress() -> ResponseReturnValue
 def api_bio2tiff_run_status() -> ResponseReturnValue
 ```
 
-*No docstring.*
+How the current or last export is going.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_discover`
 
@@ -82,7 +89,7 @@ def api_bio2tiff_run_status() -> ResponseReturnValue
 def api_bio2tiff_discover() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Scan the raw files and answer with what they hold; nothing is saved.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_selection`
 
@@ -91,7 +98,7 @@ def api_bio2tiff_discover() -> ResponseReturnValue
 def api_bio2tiff_selection() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the positions and frames to export and, after a scan, the channels it found.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_channels`
 
@@ -100,7 +107,8 @@ def api_bio2tiff_selection() -> ResponseReturnValue
 def api_bio2tiff_channels() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The rows of the channel table: each raw channel, its name and whether it is
+exported.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_channels_edit`
 
@@ -109,7 +117,7 @@ def api_bio2tiff_channels() -> ResponseReturnValue
 def api_bio2tiff_channels_edit() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the edited rows of the channel table.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_test`
 
@@ -118,7 +126,7 @@ def api_bio2tiff_channels_edit() -> ResponseReturnValue
 def api_bio2tiff_test() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Start a test export with the page's unsaved edits; nothing is saved.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_run`
 
@@ -127,7 +135,7 @@ def api_bio2tiff_test() -> ResponseReturnValue
 def api_bio2tiff_run() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Start the export; refused while one is running.
 
 ### `webapp.blueprints.bio2tiff.api_bio2tiff_import_preview`
 
@@ -154,7 +162,7 @@ Import the mapping that was previewed and start the export.
 def api_bio2tiff_apply_defaults() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Scan the raw files and save a selection of everything found.
 
 ## `friendchip.webapp.blueprints.core`
 
@@ -168,7 +176,7 @@ Core endpoints: HTML root, SSE event stream, state/schema, finish.
 def root() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The page itself.
 
 ### `webapp.blueprints.core.api_events`
 
@@ -177,7 +185,8 @@ def root() -> ResponseReturnValue
 def api_events() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The stream of progress messages the page listens to; refused when too many pages
+are connected.
 
 ### `webapp.blueprints.core.api_state`
 
@@ -186,7 +195,8 @@ def api_events() -> ResponseReturnValue
 def api_state() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Everything the page needs to draw itself: the config, the defaults, and the state
+of each section and stage.
 
 ### `webapp.blueprints.core.api_schema`
 
@@ -195,7 +205,7 @@ def api_state() -> ResponseReturnValue
 def api_schema() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The config sections, and what each stage requires.
 
 ### `webapp.blueprints.core.api_config_health`
 
@@ -269,7 +279,7 @@ Hide the update notice for one release version; a later one shows again.
 def finish() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Close the webapp.
 
 ## `friendchip.webapp.blueprints.crop`
 
@@ -282,7 +292,7 @@ Crop/stabilisation endpoints, including the [INV-06] overlap rejection.
 def api_crop_positions() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The positions to draw rectangles on, with those already saved.
 
 ### `webapp.blueprints.crop.api_crop_progress`
 
@@ -291,7 +301,7 @@ def api_crop_positions() -> ResponseReturnValue
 def api_crop_progress() -> ResponseReturnValue
 ```
 
-*No docstring.*
+How many positions have their rectangles.
 
 ### `webapp.blueprints.crop.api_crop_image`
 
@@ -300,7 +310,12 @@ def api_crop_progress() -> ResponseReturnValue
 def api_crop_image(pos_name: str) -> ResponseReturnValue
 ```
 
-*No docstring.*
+A sample image of one position, as a PNG; a chamber shows the image it is cut
+from.
+
+**Args:**
+
+- `pos_name`: The position or chamber.
 
 ### `webapp.blueprints.crop.api_crop_detect`
 
@@ -343,7 +358,8 @@ threshold at which "seed everything and proceed" would be safe. See
 def api_crop_save() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save one position's crop and stabilisation rectangles; refused when the two
+overlap.
 
 ### `webapp.blueprints.crop.api_crop_rotation`
 
@@ -434,7 +450,8 @@ Filesystem browsing and microscopy-file inspection endpoints.
 def api_filesystem() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The folders inside ``path``, for the directory picker; over SSH, only inside the
+home folder.
 
 ### `webapp.blueprints.fs.api_inspect`
 
@@ -443,7 +460,7 @@ def api_filesystem() -> ResponseReturnValue
 def api_inspect() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The metadata of one raw file, read without exporting it.
 
 ### `webapp.blueprints.fs.api_pixel_size`
 
@@ -452,7 +469,7 @@ def api_inspect() -> ResponseReturnValue
 def api_pixel_size() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The pixel size a raw file states; with no ``file``, the experiment's first one.
 
 ## `friendchip.webapp.blueprints.movies`
 
@@ -465,7 +482,7 @@ Movies side-tool endpoints: settings, run/test, status, LIF frame probe.
 def api_movies_run_status() -> ResponseReturnValue
 ```
 
-*No docstring.*
+How the current or last render is going.
 
 ### `webapp.blueprints.movies.api_movies_settings`
 
@@ -474,7 +491,7 @@ def api_movies_run_status() -> ResponseReturnValue
 def api_movies_settings() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the Movies page; the answer names each value the save changed.
 
 ### `webapp.blueprints.movies.api_movies_colours`
 
@@ -496,7 +513,7 @@ its vocabulary, not the browser's, which also reads `oklch(...)`,
 def api_movies_run() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Start rendering the movies; refused while a render is running.
 
 ### `webapp.blueprints.movies.api_movies_test`
 
@@ -505,7 +522,7 @@ def api_movies_run() -> ResponseReturnValue
 def api_movies_test() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Start a short test render.
 
 ### `webapp.blueprints.movies.api_movies_lif_frame_count`
 
@@ -514,7 +531,7 @@ def api_movies_test() -> ResponseReturnValue
 def api_movies_lif_frame_count() -> ResponseReturnValue
 ```
 
-*No docstring.*
+How many frames the raw file holds, or ``null`` when it cannot be read.
 
 ### `webapp.blueprints.movies.api_movies_preview`
 
@@ -548,6 +565,60 @@ dicts (rects, image URL, …), and returning those made the &lt;option> values r
 no images. Whatever this returns is put straight into an option value, so it
 has to be the string the runner resolves.
 
+## `friendchip.webapp.blueprints.segmentation`
+
+The segmentation preview, and the correction of a frame's masks by hand.
+
+### `webapp.blueprints.segmentation.api_segmentation_preview`
+
+```python
+@bp.route('/api/segmentation/preview', methods=['POST'])
+def api_segmentation_preview() -> ResponseReturnValue
+```
+
+One frame segmented at the page's settings, beside the saved mask.
+
+Nothing is written.
+
+### `webapp.blueprints.segmentation.api_segmentation_corrections`
+
+```python
+@bp.route('/api/segmentation/corrections')
+def api_segmentation_corrections() -> ResponseReturnValue
+```
+
+The saved corrections of the open experiment.
+
+### `webapp.blueprints.segmentation.api_segmentation_correction_open`
+
+```python
+@bp.route('/api/segmentation/correction/open', methods=['POST'])
+def api_segmentation_correction_open() -> ResponseReturnValue
+```
+
+A frame to correct: from its saved mask, the preview, or a saved correction.
+
+Nothing is written.
+
+### `webapp.blueprints.segmentation.api_segmentation_correction_save`
+
+```python
+@bp.route('/api/segmentation/correction/save', methods=['POST'])
+def api_segmentation_correction_save() -> ResponseReturnValue
+```
+
+Save corrected labels as a training pair. No mask, setting or record of a stage
+is touched.
+
+### `webapp.blueprints.segmentation.api_segmentation_correction_delete`
+
+```python
+@bp.route('/api/segmentation/correction/delete', methods=['POST'])
+def api_segmentation_correction_delete() -> ResponseReturnValue
+```
+
+Delete one saved correction; the page has asked.
+
 ## `friendchip.webapp.blueprints.settings`
 
 Config-write endpoints: save, source-dir, validate, and the per-section settings-patch handlers (config-key-lifecycle step 2).
@@ -576,7 +647,7 @@ returns an empty factor set rather than an error.
 def api_save() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the whole config from the raw JSON editor.
 
 ### `webapp.blueprints.settings.api_source_dir`
 
@@ -585,7 +656,7 @@ def api_save() -> ResponseReturnValue
 def api_source_dir() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Open another experiment folder.
 
 ### `webapp.blueprints.settings.api_validate`
 
@@ -594,7 +665,8 @@ def api_source_dir() -> ResponseReturnValue
 def api_validate() -> ResponseReturnValue
 ```
 
-*No docstring.*
+What stops each stage from running, for the config sent or, with none, the open
+one.
 
 ### `webapp.blueprints.settings.api_pipeline_settings`
 
@@ -603,7 +675,7 @@ def api_validate() -> ResponseReturnValue
 def api_pipeline_settings() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the Pipeline Settings page; the answer names each value the save changed.
 
 ### `webapp.blueprints.settings.api_optical_flow_settings`
 
@@ -612,7 +684,7 @@ def api_pipeline_settings() -> ResponseReturnValue
 def api_optical_flow_settings() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the optical-flow settings.
 
 ### `webapp.blueprints.settings.api_growth_of_settings`
 
@@ -621,7 +693,7 @@ def api_optical_flow_settings() -> ResponseReturnValue
 def api_growth_of_settings() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the settings of the optical-flow growth rates.
 
 ### `webapp.blueprints.settings.api_experiment`
 
@@ -630,7 +702,7 @@ def api_growth_of_settings() -> ResponseReturnValue
 def api_experiment() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the experiment's name and notes.
 
 ### `webapp.blueprints.settings.api_acquisition`
 
@@ -639,7 +711,7 @@ def api_experiment() -> ResponseReturnValue
 def api_acquisition() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the acquisition settings.
 
 ### `webapp.blueprints.settings.api_splits`
 
@@ -648,7 +720,7 @@ def api_acquisition() -> ResponseReturnValue
 def api_splits() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the timelapse splits; the answer says what the save left out or changed.
 
 ### `webapp.blueprints.settings.api_notifications_settings`
 
@@ -657,7 +729,7 @@ def api_splits() -> ResponseReturnValue
 def api_notifications_settings() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the notification settings.
 
 ### `webapp.blueprints.settings.api_generate_slurm`
 
@@ -666,7 +738,7 @@ def api_notifications_settings() -> ResponseReturnValue
 def api_generate_slurm() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Save the cluster settings and write the SLURM scripts.
 
 ## `friendchip.webapp.blueprints.staging`
 
@@ -679,7 +751,8 @@ def api_generate_slurm() -> ResponseReturnValue
 def api_staging_status() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Whether the open experiment is a working copy, where its original lies, and how a
+copy back is going.
 
 ### `webapp.blueprints.staging.api_staging_preflight`
 
@@ -688,7 +761,8 @@ def api_staging_status() -> ResponseReturnValue
 def api_staging_preflight() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Whether an experiment can be worked on in a local folder, and what stands in the
+way.
 
 ### `webapp.blueprints.staging.api_staging_prepare`
 
@@ -697,7 +771,7 @@ def api_staging_preflight() -> ResponseReturnValue
 def api_staging_prepare() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Make a local working copy of the experiment and open it.
 
 ### `webapp.blueprints.staging.api_staging_push_back`
 
@@ -706,7 +780,7 @@ def api_staging_prepare() -> ResponseReturnValue
 def api_staging_push_back() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Start copying the chosen results back to the experiment's own folder.
 
 ### `webapp.blueprints.staging.api_staging_finish`
 
@@ -735,7 +809,7 @@ Tracking-viewer read endpoints (datasets, frames, tracks, cells, frame PNG).
 def api_tracking_state() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The tracked series found on disk; ``rescan=1`` looks again.
 
 ### `webapp.blueprints.tracking.api_tracking_select`
 
@@ -744,7 +818,7 @@ def api_tracking_state() -> ResponseReturnValue
 def api_tracking_select() -> ResponseReturnValue
 ```
 
-*No docstring.*
+Load one tracked series, so its frames answer at once.
 
 ### `webapp.blueprints.tracking.api_tracking_frame_rows`
 
@@ -753,7 +827,7 @@ def api_tracking_select() -> ResponseReturnValue
 def api_tracking_frame_rows() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The lineage-table rows of one frame.
 
 ### `webapp.blueprints.tracking.api_tracking_track`
 
@@ -762,7 +836,7 @@ def api_tracking_frame_rows() -> ResponseReturnValue
 def api_tracking_track() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The details of one track.
 
 ### `webapp.blueprints.tracking.api_tracking_cell`
 
@@ -771,7 +845,7 @@ def api_tracking_track() -> ResponseReturnValue
 def api_tracking_cell() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The cell under one pixel of a frame.
 
 ### `webapp.blueprints.tracking.api_tracking_lineage_tree`
 
@@ -780,7 +854,7 @@ def api_tracking_cell() -> ResponseReturnValue
 def api_tracking_lineage_tree() -> ResponseReturnValue
 ```
 
-*No docstring.*
+The family tree of one track or, with none named, of the whole series.
 
 ### `webapp.blueprints.tracking.api_tracking_frame_png`
 
@@ -789,7 +863,7 @@ def api_tracking_lineage_tree() -> ResponseReturnValue
 def api_tracking_frame_png() -> ResponseReturnValue
 ```
 
-*No docstring.*
+One frame of a tracked series, drawn as a PNG.
 
 ## `friendchip.webapp.busy`
 
@@ -918,6 +992,134 @@ nothing on the current Metadata.txt schema.
 - `source_dir`: The experiment's source directory, holding ``Metadata.txt``; None returns the empty defaults.
 - `config`: The experiment config (copied, not modified), for its channel list; None reads the sheet without one.
 
+## `friendchip.webapp.segmentation_sidecar`
+
+Omnipose kept warm beside the webapp, for the segmentation preview.
+
+### `webapp.segmentation_sidecar.SIDECAR_IDLE_S`
+
+```python
+SIDECAR_IDLE_S = 600
+```
+
+Seconds without a request after which the sidecar exits.
+
+### `webapp.segmentation_sidecar.SIDECAR_POLL_S`
+
+```python
+SIDECAR_POLL_S = 2
+```
+
+Seconds between two looks at the idle clock. The webapp's end is noticed at once.
+
+### `webapp.segmentation_sidecar.SIDECAR_START_S`
+
+```python
+SIDECAR_START_S = 60
+```
+
+Seconds the webapp waits for a new sidecar to say which port it listens on.
+
+### `webapp.segmentation_sidecar.SIDECAR_ANSWER_S`
+
+```python
+SIDECAR_ANSWER_S = 300
+```
+
+Seconds the webapp waits for one preview. The first also loads Omnipose.
+
+### `webapp.segmentation_sidecar.SIDECAR_STOP_S`
+
+```python
+SIDECAR_STOP_S = 5
+```
+
+Seconds a sidecar told to stop has before it is killed.
+
+### `webapp.segmentation_sidecar.SIDECAR_MAX_REQUEST`
+
+```python
+SIDECAR_MAX_REQUEST = 1024 * 1024
+```
+
+The largest request the sidecar reads, in bytes.
+
+### `webapp.segmentation_sidecar.SidecarError`
+
+```python
+class SidecarError(RuntimeError)
+```
+
+Why the sidecar gave no answer, in words for the page.
+
+### `webapp.segmentation_sidecar.SegmentationSidecar`
+
+```python
+class SegmentationSidecar
+    # constructor: __init__() -> None
+```
+
+The webapp's handle on its sidecar: started by the first preview, one at a time.
+
+#### `webapp.segmentation_sidecar.SegmentationSidecar.preview`
+
+```python
+def preview(
+    config: Mapping[str, Any],
+    request: Mapping[str, Any],
+) -> tuple[int, dict[str, Any]]
+```
+
+The sidecar's answer to ``request``: an HTTP status and its JSON.
+
+A sidecar that failed, or that belongs to another experiment, is replaced.
+Raises `SidecarError` when there is none to ask or it ended.
+
+**Args:**
+
+- `config`: The open config: its source directory, and the CPU limit.
+- `request`: ``position``, ``channel``, ``frame`` and ``segmentation``.
+
+#### `webapp.segmentation_sidecar.SegmentationSidecar.stop`
+
+```python
+def stop() -> None
+```
+
+End the sidecar, if one is running, and wait for it.
+
+### `webapp.segmentation_sidecar.grey_picture`
+
+```python
+def grey_picture(image: np.ndarray) -> np.ndarray
+```
+
+``image`` stretched to 8-bit grey, as the page shows a frame.
+
+**Args:**
+
+- `image`: One frame.
+
+### `webapp.segmentation_sidecar.png_url`
+
+```python
+def png_url(picture: np.ndarray) -> str
+```
+
+``picture`` as a PNG data URL.
+
+**Args:**
+
+- `picture`: An 8-bit image, grey or blue-green-red.
+
+### `webapp.segmentation_sidecar.main`
+
+```python
+def main() -> None
+```
+
+Serve previews until the webapp ends or asks for none for ``SIDECAR_IDLE_S``.
+
 ## `friendchip.webapp.server`
 
 ### `webapp.server.save_config_patch`
@@ -965,7 +1167,8 @@ class ServerState
 ) -> None
 ```
 
-*No docstring.*
+What one running webapp holds: the open config and its file, the access token, the
+background runs and the connected pages.
 
 #### `webapp.server.ServerState.mark_config_read`
 
@@ -1034,7 +1237,12 @@ def broadcast_event(event_type: str, data: str) -> None
 def create_flask_app(state: ServerState) -> Flask
 ```
 
-*No docstring.*
+The webapp's Flask application: its pages, and the token check in front of every
+request.
+
+**Args:**
+
+- `state`: The state the pages read and change.
 
 ### `webapp.server.start_config_server`
 
@@ -1046,7 +1254,16 @@ def start_config_server(
 ) -> tuple[ServerState, threading.Thread, str]
 ```
 
-*No docstring.*
+Start the webapp in a thread, on a free port.
+
+Over SSH it listens on every network interface, otherwise on this computer only.
+
+**Args:**
+
+- `config_path`: The config to open; ``None`` with no ``source_dir`` opens none.
+- `source_dir`: The experiment folder; its own config wins over ``config_path``.
+
+**Returns:** The state, the server's thread and the link with its access token.
 
 ### `webapp.server.run_config_webapp`
 
@@ -1058,7 +1275,13 @@ def run_config_webapp(
 ) -> None
 ```
 
-*No docstring.*
+Start the webapp, print its link, and return when the user finishes or interrupts
+it.
+
+**Args:**
+
+- `config_path`: The config to open; ``None`` with no ``source_dir`` opens none.
+- `source_dir`: The experiment folder; its own config wins over ``config_path``.
 
 ## `friendchip.webapp.settings_patches`
 
@@ -1226,7 +1449,8 @@ while the pipeline runs, and removing the trees then would destroy what the next
 stage reads.
 
 Only trees that were selected and copied are removed. An unselected tree was copied
-nowhere, so removing it would lose data. ``remaining`` lists what is still there.
+nowhere, so removing it would lose data. ``remaining`` lists every top-level folder
+of the working directory that still holds a file, whether a set names it or not.
 
 ``tree_cb`` is called once per tree, before its transfer, with a
 :class:`TreeProgress`.
@@ -1242,13 +1466,30 @@ nowhere, so removing it would lose data. ``remaining`` lists what is still there
 - `clear_source`: Move instead of copy, removing each tree from the working directory once it has transferred. The finish path only.
 - `config`: The working config, whose `paths.tiff_directory` names the TIFF tree (`_tree_paths`); ``None`` takes the default.
 
+### `webapp.staging.leftover_note`
+
+```python
+def leftover_note(work_dir: Path, remaining: Sequence[str]) -> str
+```
+
+What a finished Finish says of the working directory: what is still in it.
+
+**Args:**
+
+- `work_dir`: The working directory, named in the sentence.
+- `remaining`: The folders still holding files (``push_back``'s ``remaining``).
+
 ### `webapp.staging.config_path_for`
 
 ```python
 def config_path_for(directory: Path) -> Path
 ```
 
-*No docstring.*
+Where the config of the experiment in ``directory`` lies.
+
+**Args:**
+
+- `directory`: The experiment or working directory.
 
 ### `webapp.staging.write_origin_breadcrumb`
 
@@ -1343,7 +1584,11 @@ experiment" without also having to ask whether the current config is staged.
 def is_staged(config: Mapping[str, Any]) -> bool
 ```
 
-*No docstring.*
+Whether this config is a working copy whose experiment lies elsewhere.
+
+**Args:**
+
+- `config`: The experiment config.
 
 ## `friendchip.webapp.tiff_import`
 
@@ -1899,3 +2144,371 @@ Cladogram trees: one per single stack, a pair's two in its draw order.
 
 - `dataset`: A discovered dataset (a stack or a pair overlay).
 - `track_id`: Keep only this track's lineage in each tree (a tree with none of it comes back empty); None lays out every track.
+
+## `friendchip.webapp.training_pairs`
+
+Hand-corrected masks, saved as training pairs for Omnipose.
+
+### `webapp.training_pairs.TRAINING_DIR_NAME`
+
+```python
+TRAINING_DIR_NAME = 'Segmentation_training'
+```
+
+The folder of the pairs, in the experiment folder.
+
+### `webapp.training_pairs.MIN_LOOSE_PIECE_PX`
+
+```python
+MIN_LOOSE_PIECE_PX = 30
+```
+
+A piece that came loose from its cell stays, as a cell of its own, from this many pixels on: the smallest mask a run keeps at the default ``min_size``.
+
+### `webapp.training_pairs.MAX_LABELS`
+
+```python
+MAX_LABELS = 65535
+```
+
+The most labels a 16-bit image holds.
+
+### `webapp.training_pairs.STARTS`
+
+```python
+STARTS = ('saved', 'preview')
+```
+
+What a correction can start from.
+
+### `webapp.training_pairs.CorrectionRefused`
+
+```python
+class CorrectionRefused(ValueError)
+```
+
+Why a correction was not opened, saved or deleted, in words for the page.
+
+### `webapp.training_pairs.PairExists`
+
+```python
+class PairExists(CorrectionRefused)
+    # constructor: __init__(pair: TrainingPair) -> None
+```
+
+A save that would replace a pair the page has not opened.
+
+**Args:**
+
+- `pair`: The pair that is there.
+
+### `webapp.training_pairs.encode_labels`
+
+```python
+def encode_labels(labels: np.ndarray) -> str
+```
+
+``labels`` as text: their 16-bit values, low byte first, in base64.
+
+Not an image file: a browser reads one back in 8 bits, which merges labels.
+
+**Args:**
+
+- `labels`: Two axes of 16-bit labels.
+
+### `webapp.training_pairs.decode_labels`
+
+```python
+def decode_labels(text: Any, shape: tuple[int, int]) -> np.ndarray
+```
+
+The labels `encode_labels` wrote; `CorrectionRefused` when they are not.
+
+**Args:**
+
+- `text`: The encoded labels, as the page sent them.
+- `shape`: The height and width of the frame.
+
+### `webapp.training_pairs.image_digest`
+
+```python
+def image_digest(image: np.ndarray) -> str
+```
+
+A hash of the pixels, their type and the image's shape.
+
+**Args:**
+
+- `image`: The image or the labels.
+
+### `webapp.training_pairs.CleanLabels`
+
+```python
+@dataclass(frozen=True)
+class CleanLabels
+    # constructor: __init__(
+    labels: np.ndarray,
+    links: Links,
+    cells: int,
+    pieces_kept: int,
+    pieces_dropped: int,
+    links_dropped: int,
+) -> None
+```
+
+Fields:
+
+```python
+labels: np.ndarray
+links: Links
+cells: int
+pieces_kept: int
+pieces_dropped: int
+links_dropped: int
+```
+
+Labels ready for training, and what `clean_labels` changed to get there.
+
+### `webapp.training_pairs.clean_labels`
+
+```python
+def clean_labels(labels: np.ndarray, links: Collection[tuple[int, int]]) -> CleanLabels
+```
+
+One label for each connected piece, numbered 1, 2, … without a gap.
+
+The rule: the largest piece of a label stays, whatever its size. A loose piece, one
+that touches the rest of its label nowhere, corners included, becomes a cell of its
+own from ``MIN_LOOSE_PIECE_PX`` pixels on, and background below that. The cells keep
+their order; loose pieces come after them.
+
+A link holds between two labels where they touch, as Omnipose reads it, so one
+between labels that do not touch is dropped.
+
+**Args:**
+
+- `labels`: The labels as edited.
+- `links`: Pairs of labels that are parts of one cell.
+
+### `webapp.training_pairs.TrainingPair`
+
+```python
+@dataclass(frozen=True)
+class TrainingPair
+    # constructor: __init__(directory: Path, stem: str, record: Mapping[str, Any]) -> None
+```
+
+Fields:
+
+```python
+directory: Path
+stem: str
+record: Mapping[str, Any]
+```
+
+A saved pair: where it is and what its record says.
+
+#### `webapp.training_pairs.TrainingPair.position`
+
+```python
+@property
+position: str
+```
+
+The position, as its folder is named.
+
+#### `webapp.training_pairs.TrainingPair.channel`
+
+```python
+@property
+channel: str
+```
+
+The channel, as its folder is named.
+
+#### `webapp.training_pairs.TrainingPair.frame`
+
+```python
+@property
+frame: int
+```
+
+The frame number.
+
+#### `webapp.training_pairs.TrainingPair.saved`
+
+```python
+@property
+saved: str
+```
+
+When it was saved, which also tells one save of it from the next.
+
+#### `webapp.training_pairs.TrainingPair.files`
+
+```python
+def files() -> tuple[Path, Path, Path, Path]
+```
+
+The image, the labels, the links and the record.
+
+#### `webapp.training_pairs.TrainingPair.summary`
+
+```python
+def summary() -> dict[str, Any]
+```
+
+What the page lists of it.
+
+### `webapp.training_pairs.list_pairs`
+
+```python
+def list_pairs(root: Path) -> tuple[list[TrainingPair], list[str]]
+```
+
+The saved pairs of an experiment, and the records that could not be read.
+
+**Args:**
+
+- `root`: The experiment folder.
+
+### `webapp.training_pairs.read_pair`
+
+```python
+def read_pair(pair: TrainingPair) -> tuple[np.ndarray, np.ndarray, Links]
+```
+
+The image, the labels and the links of ``pair``, as they are on disk.
+
+**Args:**
+
+- `pair`: The pair, from `list_pairs`.
+
+### `webapp.training_pairs.OpenCorrection`
+
+```python
+@dataclass(frozen=True)
+class OpenCorrection
+    # constructor: __init__(
+    image: np.ndarray,
+    labels: np.ndarray | None,
+    links: Links,
+    digest: str,
+    saved: str | None,
+) -> None
+```
+
+Fields:
+
+```python
+image: np.ndarray
+labels: np.ndarray | None
+links: Links
+digest: str
+saved: str | None
+```
+
+A frame to correct: its image, the labels to start from and their links.
+
+### `webapp.training_pairs.open_correction`
+
+```python
+def open_correction(
+    config: Mapping[str, Any],
+    segmentation: Mapping[str, Any],
+    position: str,
+    channel: str,
+    frame: int,
+    *,
+    start: str,
+    digest: str | None = None,
+) -> OpenCorrection
+```
+
+A frame to correct, from its saved mask or for the preview the page shows.
+
+**Args:**
+
+- `config`: The open config.
+- `segmentation`: The page's segmentation settings.
+- `position`: The position.
+- `channel`: The channel.
+- `frame`: The frame; one with no image is refused.
+- `start`: ``"saved"`` for the saved mask, ``"preview"`` for the labels that the page already holds, which are not sent again.
+- `digest`: The preview's `image_digest`. Labels of another image are refused.
+
+### `webapp.training_pairs.open_pair`
+
+```python
+def open_pair(
+    config: Mapping[str, Any],
+    position: str,
+    channel: str,
+    frame: int,
+) -> OpenCorrection
+```
+
+A saved pair to correct further, with its own image and not the frame's of today.
+
+**Args:**
+
+- `config`: The open config.
+- `position`: The position.
+- `channel`: The channel.
+- `frame`: The frame.
+
+### `webapp.training_pairs.save_correction`
+
+```python
+def save_correction(
+    config: Mapping[str, Any],
+    segmentation: Mapping[str, Any],
+    position: str,
+    channel: str,
+    frame: int,
+    *,
+    labels: Any,
+    links: Collection[tuple[int, int]],
+    start: str,
+    digest: str,
+    replaces: str | None,
+) -> tuple[TrainingPair, CleanLabels]
+```
+
+Save corrected labels with their image as the training pair of the frame.
+
+Raises `PairExists` when the frame has a pair other than the one ``replaces``
+names, and `CorrectionRefused` when the image is no longer the one corrected.
+
+**Args:**
+
+- `config`: The open config.
+- `segmentation`: The page's segmentation settings.
+- `position`: The position.
+- `channel`: The channel.
+- `frame`: The frame.
+- `labels`: The corrected labels, as `encode_labels` writes them.
+- `links`: Pairs of labels that are parts of one cell.
+- `start`: What the correction started from, one of ``STARTS``.
+- `digest`: The `image_digest` that opening the frame gave.
+- `replaces`: When the pair that this save replaces was saved; None for a new one.
+
+### `webapp.training_pairs.delete_pair`
+
+```python
+def delete_pair(
+    config: Mapping[str, Any],
+    position: str,
+    channel: str,
+    frame: int,
+) -> None
+```
+
+Delete the pair of a frame, and the folders this leaves empty.
+
+**Args:**
+
+- `config`: The open config.
+- `position`: The position.
+- `channel`: The channel.
+- `frame`: The frame.

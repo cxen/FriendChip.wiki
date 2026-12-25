@@ -1,14 +1,14 @@
 # Developer reference: `_helpers.split_resume`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
 What the stages that resume split by split share ([INV-21]).
 
-``growth_time_analysis``, ``single_cell_analysis``, ``interaction_model`` and
-``growth_significance`` keep a split whose ``_job.json`` says it would come out the
-same, and redo the others. Here: the record parameters a split's positions,
+``growth_time_analysis``, ``growth_depth_analysis``, ``single_cell_analysis``,
+``interaction_model``, ``lineage_selection`` and ``growth_significance`` keep a split
+whose ``_job.json`` says it would come out the same, and redo the others. Here: the record parameters a split's positions,
 levels, names, colours and gate RESOLVE to, the decision on one record, the count
 ``friendchip plan`` shows, and the warnings a record repeats for a kept split.
 Each stage keeps its own input files, its other settings and its

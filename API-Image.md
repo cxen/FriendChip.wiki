@@ -1,6 +1,6 @@
 # API: Image
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.image.channels`](#friendchipimagechannels)
 - [`friendchip.image.contrast`](#friendchipimagecontrast)
@@ -284,6 +284,56 @@ its unnamed channels) nothing is returned.
 
 - `config`: The experiment config; ``bio2tiff.unnamed_raw_channels`` and ``channels.selected`` are read, nothing is changed.
 - `named`: This run's :func:`name_channels` result.
+
+### `image.channels.NONFLUOR_CHANNEL`
+
+```python
+NONFLUOR_CHANNEL = 'NonFluor'
+```
+
+The stored channel of a co-culture strain with no fluorescence (``acquisition.nonfluorescent_strain``): its masks are the Phase cells the labelled strain's marker does not call. The ONE spelling: it names folders and fills the tables' ``channel`` column. It has no images of its own (`image_folder`).
+
+### `image.channels.is_nonfluor_channel`
+
+```python
+def is_nonfluor_channel(name: str) -> bool
+```
+
+Is *name* the non-fluorescent strain's stored channel, whatever its case?
+
+**Args:**
+
+- `name`: A stored channel name.
+
+### `image.channels.strain_channel`
+
+```python
+def strain_channel(strain: str, channels: Iterable[str]) -> list[str]
+```
+
+The channels a sheet's strain name spells, among *channels*.
+
+A name that spells none is the non-fluorescent strain's when *channels* holds
+`NONFLUOR_CHANNEL`: the one rule every reader of the sheet asks.
+
+**Args:**
+
+- `strain`: One strain of the sheet's species cell.
+- `channels`: The experiment's channel names.
+
+### `image.channels.image_folder`
+
+```python
+def image_folder(pos_dir: Path, channel: str) -> Path
+```
+
+The folder of *pos_dir* that holds *channel*'s images: its own, or Phase's for
+the non-fluorescent strain, which is imaged in Phase alone.
+
+**Args:**
+
+- `pos_dir`: One position's export directory.
+- `channel`: The stored channel name.
 
 ### `image.channels.DERIVATION_TARGET_FAMILY`
 

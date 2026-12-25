@@ -1,6 +1,6 @@
 # API: Config
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.config.adapters`](#friendchipconfigadapters)
 - [`friendchip.config.roi_import`](#friendchipconfigroi_import)
@@ -265,7 +265,7 @@ default: Any = None
 help_text: str = ''
 ```
 
-*No docstring.*
+One setting of a config section: its key, label, kind, default and help.
 
 ### `config.schema.SectionDefinition`
 
@@ -289,7 +289,7 @@ description: str
 fields: tuple[FieldDefinition, ...] = ()
 ```
 
-*No docstring.*
+One section of the config: its key, title, description and settings.
 
 ### `config.schema.RequiredSetting`
 
@@ -307,7 +307,7 @@ label: str
 help_text: str = ''
 ```
 
-*No docstring.*
+A setting a stage cannot run without, by its dotted config key.
 
 ### `config.schema.SECTION_DEFINITIONS`
 
@@ -333,7 +333,11 @@ STAGE_REQUIREMENTS: dict[str, tuple[RequiredSetting, ...]] = ...
 def requirement_payload(requirement: RequiredSetting) -> dict[str, Any]
 ```
 
-*No docstring.*
+One required setting as the webapp receives it.
+
+**Args:**
+
+- `requirement`: The setting to describe.
 
 ### `config.schema.stage_requirements`
 
@@ -353,7 +357,16 @@ The settings a stage needs before it can run, the global ones first.
 def config_value(config: Mapping[str, Any], dotted_path: str) -> Any
 ```
 
-*No docstring.*
+The value a dotted key holds in ``config``, or ``None`` when any part of it is
+absent.
+
+``paths.source_directory`` is read as the stages read it, so a setting reported as
+present is the one a run uses.
+
+**Args:**
+
+- `config`: The experiment config.
+- `dotted_path`: The key, such as ``tracking.max_distance``.
 
 ### `config.schema.value_is_missing`
 
@@ -361,7 +374,12 @@ def config_value(config: Mapping[str, Any], dotted_path: str) -> Any
 def value_is_missing(value: Any) -> bool
 ```
 
-*No docstring.*
+True for ``None`` and for an empty text, list or mapping; 0 and ``False`` are
+values.
+
+**Args:**
+
+- `value`: The value a setting holds.
 
 ### `config.schema.missing_stage_requirements`
 
@@ -372,7 +390,12 @@ def missing_stage_requirements(
 ) -> tuple[RequiredSetting, ...]
 ```
 
-*No docstring.*
+The settings ``stage_name`` needs that ``config`` leaves empty.
+
+**Args:**
+
+- `config`: The experiment config.
+- `stage_name`: The stage asked about.
 
 ### `config.schema.schema_payload`
 
@@ -380,7 +403,7 @@ def missing_stage_requirements(
 def schema_payload() -> dict[str, Any]
 ```
 
-*No docstring.*
+Every config section, and what each stage requires, as the webapp receives them.
 
 ### `config.schema.section_statuses`
 
@@ -388,7 +411,12 @@ def schema_payload() -> dict[str, Any]
 def section_statuses(config: Mapping[str, Any]) -> dict[str, dict[str, Any]]
 ```
 
-*No docstring.*
+For each config section: its title, whether it holds anything, and which required
+settings are empty.
+
+**Args:**
+
+- `config`: The experiment config.
 
 ## `friendchip.config.store`
 
@@ -707,7 +735,7 @@ PIPELINE_STAGE_ORDER: tuple[tuple[str, str], ...] = ...
 def utc_now_iso() -> str
 ```
 
-*No docstring.*
+The current time in UTC, as ISO 8601 text.
 
 ### `config.store.default_config`
 
@@ -715,7 +743,11 @@ def utc_now_iso() -> str
 def default_config(source_dir: str | Path | None = None) -> dict[str, Any]
 ```
 
-*No docstring.*
+A new config with every setting at its default.
+
+**Args:**
+
+- `source_dir`: The experiment folder to record; ``None`` leaves it empty.
 
 ### `config.store.FILE_RELATIVE_PATH_KEYS`
 
@@ -879,7 +911,14 @@ def save_json_atomic(
 ) -> None
 ```
 
-*No docstring.*
+Write ``data`` as JSON in one step: a reader sees the old file or the new one,
+never a part.
+
+**Args:**
+
+- `path`: The file to write; its folder is created.
+- `data`: What to write.
+- `sort_keys`: Write the keys in alphabetical order.
 
 ### `config.store.save_text_atomic`
 
@@ -916,7 +955,19 @@ Keys that exist only for the lifetime of one command and must never reach the fi
 def save_config(path: str | Path, config: Mapping[str, Any]) -> None
 ```
 
-*No docstring.*
+Write an experiment's config, stamped with the time and the FriendChip version.
+
+The file is replaced in one step. Settings that belong to one run only are left
+out.
+
+**Args:**
+
+- `path`: The config file, which must be ``friendchip_config.json`` in the experiment folder the config names.
+- `config`: The config to write.
+
+**Raises:**
+
+- `ValueError`: ``path`` is not that file.
 
 ### `config.store.apply_config_patch`
 
@@ -1024,7 +1075,11 @@ key, and None, mean that the experiment was already current.
 def config_path_for_source(source_dir: str | Path) -> Path
 ```
 
-*No docstring.*
+Where the config of the experiment in ``source_dir`` lies.
+
+**Args:**
+
+- `source_dir`: The experiment folder (``~`` is expanded).
 
 ### `config.store.generate_pipeline_script`
 

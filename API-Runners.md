@@ -1,6 +1,6 @@
 # API: Runners
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.runners.accessory_masks`](#friendchiprunnersaccessory_masks)
 - [`friendchip.runners.bio2tiff`](#friendchiprunnersbio2tiff)
@@ -159,7 +159,7 @@ start_frame: int
 end_frame: int
 ```
 
-*No docstring.*
+Positions exported together, over one range of frames.
 
 ### `runners.bio2tiff.DetectedPositionGroup`
 
@@ -183,7 +183,7 @@ frame_count: int
 first_frame: int = 1  # Later than 1 only for imported TIFFs numbered from later on.
 ```
 
-*No docstring.*
+Positions the raw file holds under one name, with their frame count.
 
 ### `runners.bio2tiff.Bio2TiffInspection`
 
@@ -221,7 +221,8 @@ unnamed_raw_channels: tuple[str, ...] = ()  # The raw channels nobody named, so 
 naming_warnings: tuple[str, ...] = ()
 ```
 
-*No docstring.*
+What a look into one raw file found, before anything is exported: its positions,
+frames and channels, how each channel was named, and what could not be read.
 
 ### `runners.bio2tiff.detect_position_groups_from_scene_names`
 
@@ -233,7 +234,17 @@ def detect_position_groups_from_scene_names(
 ) -> tuple[tuple[str, tuple[int, ...]], ...]
 ```
 
-*No docstring.*
+Group a file's positions by the names it gives them, as ``(name, position
+numbers)`` pairs.
+
+Leica Mark-and-Find names group by the part before the slash. Otherwise a name
+that is more than a position number starts a group, which holds the positions
+after it.
+
+**Args:**
+
+- `scene_names`: The names, in the order of the file.
+- `fallback_group_id`: The group's name where the file gives none.
 
 ### `runners.bio2tiff.build_processing_groups`
 
@@ -310,7 +321,17 @@ def inspect_bio2tiff_reference(
 ) -> Bio2TiffInspection
 ```
 
-*No docstring.*
+Read one raw file's positions, frames and channels without exporting anything.
+
+**Args:**
+
+- `microscopy_path`: The raw file.
+- `image_factory`: Opens the file; ``None`` uses the built-in reader.
+- `naming`: What the config and sample sheet say of the channel names; ``None`` names them from the file alone.
+
+**Raises:**
+
+- `ValueError`: The file holds more positions than FriendChip can number.
 
 ### `runners.bio2tiff.bio2tiff_config_patch_from_inspection`
 
@@ -320,7 +341,13 @@ def bio2tiff_config_patch_from_inspection(
 ) -> dict[str, Any]
 ```
 
-*No docstring.*
+The config changes that select everything an inspected file offers.
+
+A channel nobody named is recorded and not selected.
+
+**Args:**
+
+- `inspection`: What `inspect_bio2tiff_reference` found.
 
 ### `runners.bio2tiff.discover_bio2tiff_inputs`
 
@@ -333,7 +360,17 @@ def discover_bio2tiff_inputs(
 ) -> dict[str, Any]
 ```
 
-*No docstring.*
+Find an experiment's raw files, inspect the first usable one, and say what to
+select.
+
+The answer holds the files, what the inspected one contains, the config changes
+that select it, and the errors. Nothing is saved.
+
+**Args:**
+
+- `config`: The experiment config, read for its raw-image folder.
+- `files`: The raw files to look at; ``None`` lists the folder.
+- `image_factory`: Opens a raw file; ``None`` uses the built-in reader.
 
 ### `runners.bio2tiff.verify_expected_outputs`
 
@@ -361,6 +398,14 @@ REFUSED_POSITIONS_KEY = 'refused_positions'
 
 The export record's list of positions refused for planes that are not acquisitions; absent when none is.
 
+### `runners.bio2tiff.UNFINISHED_KEY`
+
+```python
+UNFINISHED_KEY = 'unfinished'
+```
+
+The export record's positions still to export, per source stem: what a killed export, or a position that failed, leaves behind. Absent when none is.
+
 ### `runners.bio2tiff.write_export_record`
 
 ```python
@@ -372,6 +417,7 @@ def write_export_record(
     sources: Mapping[str, Mapping[str, Any]] | None = None,
     refused: Sequence[Mapping[str, Any]] = (),
     not_acquired: Iterable[Path] = (),
+    unfinished: Mapping[str, Collection[str]] | None = None,
 ) -> Path | None
 ```
 
@@ -398,6 +444,7 @@ legacy, presence-only kind.
 - `sources`: Source file stem -> its identity (`_source_identity`), stamped on each entry whose source is named; `None` or empty stamps none.
 - `refused`: The positions this run refused, one ``{source, file, position, frame_range, planes}`` each, recorded under ``refused_positions`` until the position exports cleanly.
 - `not_acquired`: The TIFF paths not written because the plane repeated the one before it. Recorded as ``not_acquired`` frame runs on the matching entry.
+- `unfinished`: Source file stem -> its positions still to export, replacing that source's list in the record (empty clears it); `None` changes no list.
 
 ### `runners.bio2tiff.read_export_record`
 
@@ -426,7 +473,8 @@ Verify the configured positions' TIFFs are present, not empty and readable.
 Called by ``friendchip verify bio2tiff``. The expected files come from the export's
 own record, ``_bio2tiff_export.json``, filtered to ``positions.selected``
 ([INV-11]). Only the record knows which channels and frames the export was for. A
-folder listing would pass a position that holds one frame of one channel.
+folder listing would pass a position that holds one frame of one channel. A
+position the record lists as unfinished, after a killed or failed export, fails.
 
 Trees exported before the record existed have none. The check then scans the
 folders, which says less, and ``expected_from`` in the result states which was used.
@@ -696,13 +744,14 @@ def verify_data_quality_outputs(
 
 Check the verdict and the per-job summaries cover every job.
 
-[INV-11] The verifier resolves the exact same jobs ``run`` produced (via the
-shared ``_resolve_jobs``) and confirms the invariants summary carries a row per
+[INV-11] The verifier resolves ``run``'s own jobs (the shared
+``_resolve_jobs``) and confirms the invariants summary carries a row per
 (pos, channel). Out of test mode the parity summary must carry one too: every
 job that reaches a result records an L2a coverage row, evaluated or not, so a missing row means the file is not this run's. Test mode
-skips L2a and writes no parity summary, so it is not required there. Each split's own verdict must be on disk, and a split whose
+skips L2a, so none is required there. Each split's own verdict must be on disk, and a split whose
 verdict says no job reached a result fails: its summaries are then a previous
-run's, since a failed run never wipes them. The montage / flags /
+run's. The figures at each
+declared switch are the ones the verdict names. The montage / flags /
 L2b are best-effort and not verified. A config `--positions` narrowed is
 checked in the side tree its run wrote (`_dq_base_out`).
 
@@ -891,7 +940,7 @@ The shortest window the fit accepts: a configured ``min_image_number`` below thi
 WINDOW_RATE_DECIMALS = 2
 ```
 
-A window's rate, and a track's median rate, are stored rounded to this many decimals (0.01 h^-1), as the reference implementation does.
+A window's rate, and a track's median rate, are stored rounded to this many decimals (0.01 h^-1), as the reference implementation does. The number follows from the measurement's own error: one window's rate is good to 0.03 h^-1 at best, and this step adds at most 0.6% to that (five experiments).
 
 ### `runners.growth_analysis.R_SQUARED_DECIMALS`
 
@@ -1132,7 +1181,8 @@ Reads from Tracking/PosNN/&lt;channel>/lineage/ and writes:
     its figures under <scope>/plots/
   - Growth_rates_analysis/growth_scopes.json, shared_disturbances.json (the
     frames the windows are labelled by), split_provenance.json,
-    factors.csv + factors.json, cell_identity.json
+    factors.csv + factors.json, cell_identity.json, figure_colours.json (the
+    colours a study draws this experiment's channels in; a real run only)
   - Growth_rates_analysis/cm_concentrations.csv (a legacy-schema sample sheet only)
 
 Without `growth_analysis.selected_splits`, the splits come from the tracking
@@ -1382,6 +1432,7 @@ class ExperimentMeta
     ingest_params_sha256: str = '',
     excluded_positions: dict[int, str] = dict(),
     stale_split_outputs: list[str] = list(),
+    figure_colours: str = '',
     refused_time_courses: dict[str, str] = dict(),
     source_files: list[str] = list(),
 ) -> None
@@ -1418,11 +1469,13 @@ analysis_params_sha256: str = ''  # `_analysis_params_sha256`: the narrower dige
 ingest_params_sha256: str = ''  # `_ingest_params_sha256`: recorded in the study manifest only, never a warehouse column and no part of `experiment_id`.
 excluded_positions: dict[int, str] = field(default_factory=dict)  # `growth_analysis.excluded_positions` through its one resolver — ``{position number: reason}``, what `declared_excluded` is stamped from.
 stale_split_outputs: list[str] = field(default_factory=list)  # The directories (relative to the analysis root) whose outputs the ingest left out as an earlier run's: flat files of an unsplit run, or a split the config no longer declares (`_spec_files`), and each body table whose rows of such a split were left out, as ``<table> (rows of split <label>)`` (`_rows_left_out`).
+figure_colours: str = ''  # The colours the member's figures draw its channels in, as JSON text (`member_figure_colours`). Appearance: a column only, in no hash and not listed by `_candidate_files`.
 refused_time_courses: dict[str, str] = field(default_factory=dict)  # {time-course folder: reason}: curves of another tracking, not ingested.
 source_files: list[str] = field(default_factory=list)
 ```
 
-*No docstring.*
+One row of the database's ``experiments`` table: what identifies an experiment,
+the settings it was analysed with, and its data-quality verdict.
 
 ### `runners.growth_database.LEVEL_OUT_COLUMN`
 
@@ -1502,6 +1555,14 @@ duckdb is unavailable.
 ## `friendchip.runners.growth_depth_analysis`
 
 How growth varies with depth in the chamber.
+
+### `runners.growth_depth_analysis.RESUMES_WORK`
+
+```python
+RESUMES_WORK = True
+```
+
+A re-run keeps a split whose outputs are current. Read by ``friendchip plan``; the decision is `_split_decision`.
 
 ### `runners.growth_depth_analysis.DEPTH_DIR_NAME`
 
@@ -1755,9 +1816,12 @@ def run(
 
 Compute chamber-depth growth correlations + profiles from lineage tables.
 
-Without `growth_analysis.selected_splits`, while `splits.split_ranges` declares
-splits, a lineage folder of a split it does not declare (a renamed split) and
-the unsplit root (from before splits were added) are named in the message and
+A split whose records match what it would be computed from now keeps its files, and `details["splits_reused"]` names it. The depth x time maps and
+their edges are drawn from every split, so any changed split draws them again.
+``--force`` and test mode keep nothing.
+
+Without `growth_analysis.selected_splits`, a lineage folder of an undeclared
+split, and the unsplit root once splits are declared, are named in
 `details["stale_split_folders"]`, not analysed.
 
 **Args:**
@@ -1765,6 +1829,22 @@ the unsplit root (from before splits were added) are named in the message and
 - `config`: The experiment config: the position, channel and split selections, crop/stab rectangles, `growth_depth_analysis.depth_bin_microns`, `chamber.chamber_depth_microns`, pixel size and the replicate gate.
 - `test`: Test mode (`--test`): the first `_TEST_MAX_POSITIONS` selected positions, under `Growth_rates_analysis/Verifications/<scope>/depth_analysis/`. The sparse gate reads the real `growth_data.csv`.
 - `progress_callback`: Called with each progress message (one string) on the driver; `None` sends them to the log at INFO instead.
+
+### `runners.growth_depth_analysis.preview_resume`
+
+```python
+def preview_resume(config: Mapping[str, Any], *, test: bool = False) -> ResumePreview
+```
+
+How many splits a re-run would KEEP, and how many it would redo, for
+``friendchip plan``: the decision `run` takes on each split. A
+split with no rate table yet is counted as unknown. The whole-movie maps are
+not counted.
+
+**Args:**
+
+- `config`: The experiment config (the loaded `friendchip_config.json`).
+- `test`: Preview the test-mode run, which never resumes: the answer is a note that every split is recomputed, not a count.
 
 ### `runners.growth_depth_analysis.verify_growth_depth_analysis_outputs`
 
@@ -3413,6 +3493,25 @@ outputs whenever splits are used or a channel lacks OF data.
 - `of_root`: The optical-flow root the rates were computed from (`Optical_flow_analysis/`, or its `Verifications/`); `None` skips the inputs and parameters check, as for `config`.
 - `geometry`: `growth_of`'s resolved geometry; `None` resolves it from `config` when `config` and `of_root` are both given.
 
+### `runners.growth_of.config_refusal`
+
+```python
+def config_refusal(config: Mapping[str, Any]) -> str | None
+```
+
+Why the stage would refuse this config, or ``None``.
+
+The stage has no ``preview_resume``, so ``friendchip plan`` reads this
+instead and shows the refusal `run` makes. It asks what
+`run` asks of the config, in its order: the switch, the source directory,
+the positions and channels, the interval, the split names. A stage switched
+off is never refused. No output tree is read: a missing input is the plan's
+own check.
+
+**Args:**
+
+- `config`: The experiment config; the `growth_of` section, the source directory, the acquisition interval and the position, channel and split selections are read.
+
 ### `runners.growth_of.run`
 
 ```python
@@ -3443,6 +3542,14 @@ RESUMES_WORK = True
 ```
 
 Does a re-run of this stage SKIP work that is already complete? Read by ``friendchip plan``. Declared, not inferred by symbol grep — that mis-classified ``tracking``'s local ``_split_is_complete``. Kept honest by a rule in the maintainers' test suite.
+
+### `runners.growth_radius_analysis.SPLIT_OUTPUTS_RECORD`
+
+```python
+SPLIT_OUTPUTS_RECORD = '_split_outputs_job.json'
+```
+
+The record of everything a split holds beside its sweep: the radius profiles, the range and nearest-donor tables, the distance bundles and the index, for a split a re-run may keep. Its own file: the sweep's record and the per-level views' decide whether the sweep, the slow part, is measured again, and widening either would measure every analysed experiment again. Without it the split is redrawn from its sweep, never measured.
 
 ### `runners.growth_radius_analysis.MARKER_STYLE_CYCLE`
 
@@ -3491,6 +3598,52 @@ MIN_PEAK_POSITIONS = 2
 ```
 
 Positions that must contribute at a radius for its mean annulus correlation to be the peak: one position is one chamber, not a replicate.
+
+### `runners.growth_radius_analysis.PERIMETER_STEP_UM`
+
+```python
+PERIMETER_STEP_UM = 0.52
+```
+
+The distance ladder, in µm: fine, because the profile's top is flat and the 2.6 µm sweep rounds the peak by ~1.6 µm. Dal Co stepped 0.41 µm.
+
+### `runners.growth_radius_analysis.PERIMETER_MAX_UM`
+
+```python
+PERIMETER_MAX_UM = 26.0
+```
+
+### `runners.growth_radius_analysis.PERIMETER_FRAME_STRIDE`
+
+```python
+PERIMETER_FRAME_STRIDE = 5
+```
+
+Every Nth frame of the split enters this profile. Each cell is still one point: its frames are averaged first, as the authors' per-cell data is. Measured: against every frame the peak moves ≤ 2 µm and the profile by ≤ 0.03, while the cost falls fivefold.
+
+### `runners.growth_radius_analysis.PERIMETER_MIN_CELLS`
+
+```python
+PERIMETER_MIN_CELLS = 20
+```
+
+Cells a (position, channel, level) needs before its profile is measured.
+
+### `runners.growth_radius_analysis.PERIMETER_EXTRAS_KEY`
+
+```python
+PERIMETER_EXTRAS_KEY = 'perimeter_profile'
+```
+
+The key the per-position profiles travel under, with the A2 base extras.
+
+### `runners.growth_radius_analysis.INTERACTION_RANGE_COLUMN`
+
+```python
+INTERACTION_RANGE_COLUMN = 'interaction_range_microns'
+```
+
+The range table's columns for this estimator, beside the ring's.
 
 ### `runners.growth_radius_analysis.TEST_MAX_RADII`
 
@@ -3648,20 +3801,19 @@ def run(
 
 Run the interaction-distance analysis.
 
-The correlation-vs-radius sweep + the A1 peak table + A2 are produced once at the
-``radius_analysis/`` base (distance-independent); every distance-dependent
-output (density panels, partner-fraction bins) is produced per
-*condition* under ``radius_analysis/distance/`` — one ``manual_<R>um`` per
-``growth_radius_analysis.distances_microns`` entry (the data-driven ``auto``
-condition is retired, and an earlier run's ``distance/auto/`` is removed).
-Without `growth_radius_analysis.selected_splits`, while `splits.split_ranges`
-declares splits, a lineage folder of a split it does not declare (a renamed
-split) and the unsplit root (from before splits were added) are named in the
-message and `details["stale_split_folders"]`, not swept.
-A real run that returns rc=0 removes the retired analyses' files
-(`RETIRED_ANALYSES`) from every base directory and ``distance/<condition>/``
-bundle on disk, those of a split left out of the selection and of a distance
-no longer configured included, and lists them in
+Writes the sweep over radii, its peak table and the nearest-donor tables per
+split at the ``radius_analysis/`` base, and one ``distance/manual_<R>um/``
+bundle per ``growth_radius_analysis.distances_microns`` entry.
+
+A split whose sweep and other outputs are current is kept, and
+`details["splits_reused"]` names it; one whose sweep alone is current is drawn
+again from it. ``partner_effect`` reads every split, so it is fitted on every
+run. ``--force`` and test mode keep nothing.
+
+Without `growth_radius_analysis.selected_splits`, a lineage folder of an
+undeclared split, and the unsplit root once splits are declared, are named in
+`details["stale_split_folders"]`, not swept. A successful real run
+removes the retired analyses' files (`RETIRED_ANALYSES`) and lists them in
 `details["retired_files_removed"]`.
 
 **Args:**
@@ -3680,7 +3832,18 @@ def verify_growth_radius_analysis_outputs(
 ) -> dict[str, Any]
 ```
 
-*No docstring.*
+Check that the radius analysis wrote every output the current config asks for.
+
+It covers the positions, splits and settings the run covers, and refuses outputs
+left by a run with others. An experiment with one strain is a skip, never a
+failure.
+
+**Args:**
+
+- `config`: The experiment config.
+- `test`: Check the outputs of a ``--test`` run instead.
+
+**Returns:** ``ok``, the files ``found`` and ``missing``, and an ``error`` where there is one.
 
 ## `friendchip.runners.growth_radius_movies`
 
@@ -5162,7 +5325,7 @@ How many lineage jobs a re-run would SKIP, and how many it would redo.
 Read by ``friendchip plan``. Jobs come from
 ``_resolve_lineage_jobs`` — the same resolver ``run`` and
 ``verify_lineage_outputs`` share ([INV-11]) — and the verdict from the same
-``job_is_complete`` call ``_process_one`` makes, ``owns_dir=False`` included.
+``job_is_complete`` call ``_process_lineage_task`` makes, ``owns_dir=False`` included.
 That flag is not incidental: ``lineage/`` is SHARED with ``growth_analysis``,
 so a whole-directory count reads 6 files against a manifest of 4 and refuses
 to resume on every real experiment while every fixture passes.
@@ -5209,6 +5372,14 @@ which only ever holds what the stage under test wrote.
 
 Selection on a phenotype, from a colony's genealogy.
 
+### `runners.lineage_selection.RESUMES_WORK`
+
+```python
+RESUMES_WORK = True
+```
+
+A re-run skips a split whose outputs are current. Read by ``friendchip plan``; the decision is `_split_decision`.
+
 ### `runners.lineage_selection.LINEAGE_SELECTION_DIR_NAME`
 
 ```python
@@ -5221,7 +5392,7 @@ LINEAGE_SELECTION_DIR_NAME = 'lineage_selection'
 PROVENANCE_SCOPE = 'inputs+params'
 ```
 
-The marker a split's record carries once it fingerprints the lineage tables the split read (`split_input_files`). A record written before carries none: it was written with no inputs, so it is read against that narrower contract (its settings), and a processed experiment does not turn stale on the upgrade.
+The marker a split's record carries: it fingerprints the files the split read as well as what decided its numbers.
 
 ### `runners.lineage_selection.run`
 
@@ -5241,6 +5412,11 @@ declares splits, a lineage folder of a split it does not declare (a renamed
 split) and the unsplit root (from before splits were added) are named in the
 message and `details["stale_split_folders"]`, not analysed.
 
+A split whose record matches what it would be computed from now is skipped and
+its files stay untouched; `details["splits_reused"]` names it, and
+every other entry of `details` covers it as if it had run. ``--force`` and test
+mode skip nothing.
+
 A position whose lineage table could not be read is named per split in
 `details["failed_positions_by_split"]` and the message, its split keeps no
 record, and the run returns rc=1.
@@ -5250,6 +5426,21 @@ record, and the run returns rc=1.
 - `config`: The experiment config: the source directory, the `lineage_selection` section, frame interval, pixel size, crop rectangles, grouping factor and replicate gate.
 - `test`: Test mode (`--test`): the first `_TEST_MAX_POSITIONS` positions, with smaller groups allowed, under `Growth_rates_analysis/Verifications/whole_chamber/lineage_selection/`. The sparse gate reads the real `growth_data.csv`.
 - `progress_callback`: Called with each progress message (one string) on the driver; `None` sends them to the log at INFO instead.
+
+### `runners.lineage_selection.preview_resume`
+
+```python
+def preview_resume(config: Mapping[str, Any], *, test: bool = False) -> ResumePreview
+```
+
+How many splits a re-run would KEEP, and how many it would redo, for
+``friendchip plan``: the decision `run` takes on each split. A
+split with no rate table yet is counted as unknown.
+
+**Args:**
+
+- `config`: The experiment config (the loaded `friendchip_config.json`).
+- `test`: Preview the test-mode run, which never resumes: the answer is a note that every split is recomputed, not a count.
 
 ### `runners.lineage_selection.verify_lineage_selection_outputs`
 
@@ -5944,7 +6135,7 @@ Omnipose's smallest object, an AREA in pixels (its ``min_size``): an object unde
 OMNIPOSE_DEFAULTS: dict[str, Any] = ...
 ```
 
-`segmentation.omnipose` — the eval knobs that shape the Phase masks, and the values every run used before they were keys. The resume record folds them in ONLY when they differ from these, so every manifest written before the key existed stays valid; see `_resume_params`.  ``presmooth_sigma`` is a Gaussian blur in pixels applied to the Omnipose INPUT only, before ``normalize99``. 0 = no filter call at all, the historic behaviour. It is recorded only when non-zero, so a config that already set the other two keys (an experiment of 2026-09-03: -4 / untiled) keeps its manifests.  ``min_size`` and ``flow_threshold`` are Omnipose's own two settings of those names, fixed at these values until they became keys; recorded, like the blur, only away from them.
+`segmentation.omnipose` — the eval knobs that shape the Phase masks, and the values every run used before they were keys. The resume record folds them in ONLY when they differ from these, so every manifest written before the key existed stays valid; see `_segmentation_job_params`.  ``presmooth_sigma`` is a Gaussian blur in pixels applied to the Omnipose INPUT only, before ``normalize99``. 0 = no filter call at all, the historic behaviour. It is recorded only when non-zero, so a config that already set the other two keys (an experiment of 2026-09-03: -4 / untiled) keeps its manifests.  ``min_size`` and ``flow_threshold`` are Omnipose's own two settings of those names, fixed at these values until they became keys; recorded, like the blur, only away from them.
 
 ### `runners.segmentation.PRESMOOTH_SIGMA_MAX`
 
@@ -6116,6 +6307,32 @@ MCHERRY_RESTORE_PERCENTILE = 75.0
 IDENTITY_RULES = CONFIG_CHOICES['segmentation.gfp_derivation.identity_rule']
 ```
 
+### `runners.segmentation.SINGLE_MARKER_RULE`
+
+```python
+SINGLE_MARKER_RULE = 'single_marker'
+```
+
+The rule of a co-culture whose other strain has no fluorescence (``acquisition.nonfluorescent_strain``), never a value of ``identity_rule``: a Phase cell is the labelled strain's when the marker's Omnipose mask covers `MASK_MAJORITY_OVERLAP` of it, or its marker signal is above `SINGLE_MARKER_SIGNAL` of a confirmed cell's; every other cell is the non-fluorescent strain's. Signal: the cell's mean above the frame's `SINGLE_MARKER_FLOOR_PCT` percentile. Confirmed: the mask covers it above `OVERLAP_CONFIRMED`; below `SINGLE_MARKER_MIN_CONFIRMED` of them the frame is called by the masks alone. The blob guard is off: it drops a mask fused over several cells, which only a second colour could then call.
+
+### `runners.segmentation.SINGLE_MARKER_SIGNAL`
+
+```python
+SINGLE_MARKER_SIGNAL = 0.6
+```
+
+### `runners.segmentation.SINGLE_MARKER_FLOOR_PCT`
+
+```python
+SINGLE_MARKER_FLOOR_PCT = 1.0
+```
+
+### `runners.segmentation.SINGLE_MARKER_MIN_CONFIRMED`
+
+```python
+SINGLE_MARKER_MIN_CONFIRMED = 5
+```
+
 ### `runners.segmentation.PLANE_FLOOR`
 
 ```python
@@ -6228,6 +6445,131 @@ Output: Segmentation_masks/PosNN/&lt;channel>/&lt;stem>_cp_masks.tif
 - `config`: The experiment config: the source directory, the position and channel selections, frame ranges, the `segmentation` and denoising settings, the crop/stab rectangles and the sample sheet.
 - `test`: Test mode (`--test`): the highest-numbered position, first frame per channel, under `Segmentation_masks/Verifications/`. Deletes no stale masks; it logs what it would remove.
 - `progress_callback`: Called with each progress message (one string) on the driver; `None` sends them to the log at INFO instead.
+
+### `runners.segmentation.SegmentationFrame`
+
+```python
+@dataclass(frozen=True)
+class SegmentationFrame
+    # constructor: __init__(
+    number: int,
+    path: Path,
+    image: np.ndarray,
+    mask_path: Path,
+    saved: np.ndarray | None,
+    evidence: bool,
+    notes: tuple[str, ...],
+) -> None
+```
+
+Fields:
+
+```python
+number: int
+path: Path
+image: np.ndarray
+mask_path: Path
+saved: np.ndarray | None
+evidence: bool
+notes: tuple[str, ...]
+```
+
+One frame as the stage reads it for Omnipose, and the mask last saved for it.
+
+``saved`` is ``mask_path`` as it is now, None when that is no mask of this frame's
+size. ``evidence`` says that Omnipose's masks of the channel only help to colour the
+cells.
+
+### `runners.segmentation.SegmentationPreview`
+
+```python
+@dataclass(frozen=True)
+class SegmentationPreview
+    # constructor: __init__(
+    frame_number: int,
+    image: np.ndarray,
+    labels: np.ndarray,
+    saved: np.ndarray | None,
+    notes: tuple[str, ...],
+) -> None
+```
+
+Fields:
+
+```python
+frame_number: int
+image: np.ndarray
+labels: np.ndarray
+saved: np.ndarray | None
+notes: tuple[str, ...]
+```
+
+One frame segmented as the stage would, and the mask the stage last saved for it.
+
+``labels`` equals the mask file a run with the same config writes for the frame;
+``saved`` is that file as it is now, None when there is none to compare.
+
+### `runners.segmentation.read_segmentation_frame`
+
+```python
+def read_segmentation_frame(
+    config: Mapping[str, Any],
+    pos_name: str,
+    channel: str,
+    frame_number: int | None = None,
+) -> SegmentationFrame
+```
+
+One frame of one channel as a run reads it for Omnipose; saves nothing.
+
+The scope, the refusals and the reading are the stage's own. The one difference is
+the stabilisation. A run measures and stores the shifts of the whole position; this
+reads that store when it is current, else it measures this frame's shift and keeps
+it to itself.
+
+Raises `ValueError`, with the reason, when a run would not segment this channel
+with Omnipose at this position.
+
+**Args:**
+
+- `config`: The experiment config.
+- `pos_name`: The position, one of the selected ones.
+- `channel`: The channel, one of the selected ones.
+- `frame_number`: The frame; one with no image becomes the nearest, with a note. `None` takes the middle one.
+
+### `runners.segmentation.preview_frame`
+
+```python
+def preview_frame(
+    config: Mapping[str, Any],
+    pos_name: str,
+    channel: str,
+    *,
+    use_gpu: bool,
+    frame_number: int | None = None,
+    load_model: Callable[..., Any] | None = None,
+) -> SegmentationPreview
+```
+
+Segment one frame of one channel exactly as a run would, and save nothing.
+
+Every step is the stage's own: its scope, its refusals, the frame as it reads it
+(`read_segmentation_frame`), its Omnipose call and its cleaning.
+
+Where Omnipose's masks of a channel are only evidence for the cell colours, those
+are what is previewed; the masks derived from Phase are not.
+
+Raises `ValueError`, with the reason, when a run would not segment this channel
+with Omnipose at this position.
+
+**Args:**
+
+- `config`: The experiment config, with the segmentation settings to try.
+- `pos_name`: The position, one of the selected ones.
+- `channel`: The channel, one of the selected ones.
+- `use_gpu`: Whether Omnipose runs on the GPU.
+- `frame_number`: The frame; one with no image becomes the nearest, with a note. `None` takes the middle one.
+- `load_model`: Loads the network in place of `_load_omnipose_model`, for a caller that keeps it between previews.
 
 ### `runners.segmentation.preview_resume`
 

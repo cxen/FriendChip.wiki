@@ -1,27 +1,25 @@
 # Developer reference: `_helpers.timeline`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
 Where a timelapse's medium switched, and where each stretch of it is steady.
 
-``data_quality`` measures both over the whole movie. They are
-advisory: they never write the config, and the thresholds are constants here, written
-into the verdict.
+``data_quality`` measures both over the whole movie. Advisory:
+they never write the config, and the verdict records the thresholds below.
 
 **Medium switches.** A *disturbance* is a frame where most positions jump at once in
-cell area or background. A *growth change* is a step in the elongation rate. A
-disturbance followed by a growth change within ``SWITCH_RESPONSE_H`` is the strongest
-candidate.
+cell area or background. A *growth change* is a step in the elongation rate. The first
+followed by the second within ``SWITCH_RESPONSE_H`` is the strongest candidate.
 
 **Steady state** is judged on the depth profile, because a chamber mean can hold still
 while a deep zone changes. A stretch is steady when nearly every frame's smoothed
 profile lies within the tolerance of the stretch's median profile, for at least
 ``STEADY_MIN_H``.
 
-**At each declared switch**, `switch_cohort` compares every cell with those followed
-across it.
+**At each declared switch**, `switch_cohort` follows its cells and
+`_switch_evidence` sets what happened beside the usual.
 
 `find_shared_disturbances` also labels the growth windows that hold a disturbance.
 
@@ -122,6 +120,41 @@ How many growth windows hold a shared disturbance, for the stage message and
 **Args:**
 
 - `block`: The verdict's ``shared_disturbance_windows`` block.
+
+### `_helpers.draw_switch_evidence_figure`
+
+```python
+def draw_switch_evidence_figure(
+    signals: Any,
+    hours: Mapping[int, float],
+    block: Mapping[str, Any],
+    switch: int,
+    out_path: Any,
+    *,
+    step_h: float,
+    palette: Mapping[str, str],
+) -> bool
+```
+
+``data_quality_switch_<frame>``: what ``switch_evidence`` is read from, over
+`SWITCH_VIEW_H` on either side of one declared switch.
+
+One line per channel (per cell type of a channel that holds two): the median over
+positions, with the middle half of the positions shaded. From the top: elongation
+rate, with the followed cells' mean before and after as thick bars; median ln cell
+area; each background minus its own median, when the tables carry any; and the
+tracking events, pooled over positions. The switch is dashed, each shared
+disturbance orange. Returns False when no channel has evidence.
+
+**Args:**
+
+- `signals`: The per-position, per-frame signals `measure_timeline` returns.
+- `hours`: Absolute frame -> hours.
+- `block`: The verdict's ``medium_switch`` block.
+- `switch`: The declared switch, a frame of ``switch_evidence``.
+- `out_path`: Where the PNG goes (a Path).
+- `step_h`: Hours between frames, as `measure_timeline` returns it.
+- `palette`: Channel -> colour (`channel_color_map`).
 
 ### `_helpers.draw_switch_figure`
 

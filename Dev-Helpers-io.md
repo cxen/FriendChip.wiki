@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.io`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -133,7 +133,7 @@ TIME_METRIC_COLUMNS: dict[str, str] = ...
 def _now_utc() -> str
 ```
 
-*No docstring.*
+The current time in UTC, as ISO 8601 text.
 
 ### `_helpers.clock_record`
 
@@ -238,7 +238,8 @@ are stale:
 * the flat files of an unsplit run (`STALE_ROOT_FOLDER_LABEL`), even when the
   selection names the root.
 
-With none declared, every folder is read. Two declared names that share a
+With none declared, every folder is read, unless the config says there are
+no splits and flat files stand beside them (`splits_were_removed`). Two declared names that share a
 folder are not refused here. The warehouse uses the same rule (`kept_split_tokens`).
 
 **Args:**
@@ -589,7 +590,14 @@ def save_json_atomic(
 ) -> None
 ```
 
-*No docstring.*
+Write ``data`` as JSON in one step: a reader sees the old file or the new one,
+never a part.
+
+**Args:**
+
+- `path`: The file to write; its folder is created.
+- `data`: What to write.
+- `sort_keys`: Write the keys in alphabetical order.
 
 ### `_helpers.save_npy_atomic`
 

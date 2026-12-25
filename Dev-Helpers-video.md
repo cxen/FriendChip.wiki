@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.video`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -167,7 +167,7 @@ fails is not retried and returns False.
 def ffmpeg_available() -> bool
 ```
 
-*No docstring.*
+Whether an ``ffmpeg`` program is on the path.
 
 ### `_helpers.ffmpeg_bin`
 

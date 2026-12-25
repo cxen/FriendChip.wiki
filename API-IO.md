@@ -1,6 +1,6 @@
 # API: IO
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.io.discovery`](#friendchipiodiscovery)
 - [`friendchip.io.frame_times`](#friendchipioframe_times)
@@ -421,7 +421,12 @@ def pixi_run_flags(manifest: Path | None) -> tuple[str, ...]
 ### `io.install.pixi_run_argv`
 
 ```python
-def pixi_run_argv(manifest: Path | None, env: str, *command: str) -> list[str]
+def pixi_run_argv(
+    manifest: Path | None,
+    env: str,
+    *command: str,
+    as_is: bool = False,
+) -> list[str]
 ```
 
 The ``pixi run`` command line that runs ``command`` in ``env``.
@@ -431,6 +436,7 @@ The ``pixi run`` command line that runs ``command`` in ``env``.
 - `manifest`: The install's ``pixi.toml``; ``None`` leaves pixi to find it.
 - `env`: The pixi environment.
 - `*command`: The program and its arguments.
+- `as_is`: Run in the environment as it is installed, never solving or installing first, on an install this account can write too.
 
 ## `friendchip.io.montage_review`
 
@@ -621,7 +627,12 @@ no strip and is not something to look at.
 def read_review(dq_dir: Path) -> dict[str, Any] | None
 ```
 
-*No docstring.*
+The recorded montage review of a data-quality folder, or ``None`` when there is
+none or it cannot be read.
+
+**Args:**
+
+- `dq_dir`: The ``data_quality`` output folder.
 
 ### `io.montage_review.review_state`
 
@@ -1824,7 +1835,15 @@ reads in the order the media came, not alphabetically.
 def build_split_suffix(split_labels: Mapping[str, str | None]) -> tuple[str, str | None]
 ```
 
-*No docstring.*
+The file-name suffix for the split each channel is read from, and the same without
+its underscore.
+
+One shared split gives ``_<split>``. Different ones name each channel, such as
+``_gfp-early_mcherry-late``. No split gives an empty suffix and ``None``.
+
+**Args:**
+
+- `split_labels`: The split of each channel; ``None`` where it has none.
 
 ### `io.splits.apply_suffix_to_path`
 
@@ -1832,7 +1851,12 @@ def build_split_suffix(split_labels: Mapping[str, str | None]) -> tuple[str, str
 def apply_suffix_to_path(path: Path, suffix: str) -> Path
 ```
 
-*No docstring.*
+``path`` with ``suffix`` added to its name, before the extension.
+
+**Args:**
+
+- `path`: The file or folder path.
+- `suffix`: What to add; empty leaves the path as it is.
 
 ### `io.splits.require_path_component`
 
@@ -2017,7 +2041,12 @@ split in silence.
 def describe_split_token(token: str | None) -> str
 ```
 
-*No docstring.*
+How a message names a split: its cleaned name, or the word for an unsplit
+experiment.
+
+**Args:**
+
+- `token`: The split's name; ``None`` or the unsplit token for no split.
 
 ### `io.splits.split_title_part`
 
@@ -2113,7 +2142,15 @@ def discover_split_directories(
 ) -> tuple[list[str], bool]
 ```
 
-*No docstring.*
+The split folders found under a tracking tree, and whether its unsplit output is
+there too.
+
+**Args:**
+
+- `tracking_root`: The ``Tracking/`` folder; ``None`` finds nothing.
+- `positions`: Position numbers to look under; ``None`` looks under all.
+- `channels`: The channel folders to look in.
+- `excludes`: Folder names that are never a split, such as ``lineage``.
 
 ### `io.splits.determine_split_run_order`
 
@@ -2238,7 +2275,8 @@ def declared_split_run_order(
 The splits to process from disk, without the folders of undeclared splits.
 
 Returns ``(order, stale)``. With no split declared, ``order`` is the discovery of
-`determine_split_run_order`.
+`determine_split_run_order`, less the split folders beside an unsplit
+run's ``lineage/``, which are ``stale``.
 
 With splits declared, ``order`` keeps the folders a declared split matches, in
 discovery order and spelt as on disk. ``stale`` names the rest
@@ -2258,6 +2296,28 @@ re-tracked tree keeps the rest.
 - `positions`: Position numbers to search; ``None`` or empty searches every ``PosNN`` directory with a number.
 - `channels`: The channel directories to search under each position.
 - `excludes`: Child directory names that are never splits (callers pass `CHANNEL_SPLIT_EXCLUDES`).
+
+### `io.splits.tracked_unsplit`
+
+```python
+def tracked_unsplit(
+    tracking_root: Path | None,
+    *,
+    channels: Sequence[str],
+    excludes: Iterable[str],
+) -> bool
+```
+
+Whether every tracked channel is read as one unsplit run, no split declared.
+
+True once tracking and lineage have run without splits; False while any channel
+still holds split folders alone, which are then its splits, and for an empty tree.
+
+**Args:**
+
+- `tracking_root`: The experiment's ``Tracking/`` directory.
+- `channels`: The channel directories to search under each position.
+- `excludes`: Child directory names that are never splits.
 
 ### `io.splits.analysis_split_run_order`
 

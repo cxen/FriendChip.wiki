@@ -1,6 +1,6 @@
 # API: Top-level modules
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.absent_channels`](#friendchipabsent_channels)
 - [`friendchip.batch`](#friendchipbatch)
@@ -120,7 +120,7 @@ label: str
 source_dir: Path
 ```
 
-*No docstring.*
+One experiment of a batch: the name a line of its output shows, and its folder.
 
 #### `batch.Experiment.config_path`
 
@@ -484,7 +484,8 @@ errors: list[str] = field(default_factory=list)
 message: str = ''
 ```
 
-*No docstring.*
+How one rclone transfer ended: whether it succeeded, what it moved, and its
+errors.
 
 ### `rclone.available`
 
@@ -500,7 +501,8 @@ True when an rclone binary is on PATH.
 def version() -> str
 ```
 
-*No docstring.*
+The first line of ``rclone version``, or an empty text when rclone is absent or
+does not answer.
 
 ### `rclone.free_bytes`
 
@@ -874,7 +876,13 @@ def generate_array_submit_script(
 ) -> str
 ```
 
-*No docstring.*
+The text of the script that submits the whole pipeline to SLURM, one array task
+per group of positions.
+
+**Args:**
+
+- `config`: The experiment config.
+- `slurm_cfg`: The ``slurm`` settings, with the cluster paths filled in.
 
 ### `slurm.generate_stage_script`
 
@@ -882,7 +890,12 @@ def generate_array_submit_script(
 def generate_stage_script(config: dict[str, Any], slurm_cfg: dict[str, Any]) -> str
 ```
 
-*No docstring.*
+The text of the script each SLURM job runs, which starts the stage it is given.
+
+**Args:**
+
+- `config`: The experiment config.
+- `slurm_cfg`: The ``slurm`` settings, with the cluster paths filled in.
 
 ### `slurm.write_slurm_scripts`
 
@@ -1073,7 +1086,7 @@ last_synced: str = ''
 members_at_last_sync: list[str] = field(default_factory=list)
 ```
 
-*No docstring.*
+A study's registry: which folders belong to it, which are left out and why.
 
 #### `study.Study.to_json`
 
@@ -1089,7 +1102,11 @@ def to_json() -> dict[str, Any]
 def study_path(study_dir: str | Path) -> Path
 ```
 
-*No docstring.*
+Where a study's registry lies.
+
+**Args:**
+
+- `study_dir`: The study folder.
 
 ### `study.load_study`
 
@@ -1097,7 +1114,16 @@ def study_path(study_dir: str | Path) -> Path
 def load_study(study_dir: str | Path) -> Study
 ```
 
-*No docstring.*
+Read a study's registry.
+
+**Args:**
+
+- `study_dir`: The study folder.
+
+**Raises:**
+
+- `FileNotFoundError`: The folder holds no registry.
+- `ValueError`: The registry is not a JSON object.
 
 ### `study.save_study`
 
@@ -1105,7 +1131,12 @@ def load_study(study_dir: str | Path) -> Study
 def save_study(study_dir: str | Path, study: Study) -> Path
 ```
 
-*No docstring.*
+Write a study's registry and return its path.
+
+**Args:**
+
+- `study_dir`: The study folder, created if needed.
+- `study`: The registry to write.
 
 ### `study.Member`
 
@@ -1135,7 +1166,8 @@ axis: str
 excluded_reason: str | None = None
 ```
 
-*No docstring.*
+One experiment of a study: its folder, date, strains and microscope, and whether
+it is analysed or left out, with the reason.
 
 ### `study.raw_files`
 
@@ -1143,7 +1175,12 @@ excluded_reason: str | None = None
 def raw_files(exp_dir: Path) -> list[Path]
 ```
 
-*No docstring.*
+The raw recordings directly inside an experiment folder, sorted; empty when it
+cannot be read.
+
+**Args:**
+
+- `exp_dir`: The experiment folder.
 
 ### `study.has_archive_name`
 
@@ -1273,7 +1310,12 @@ The factor this experiment groups by: its run's record first, else its config.
 def describe_member(exp_dir: Path, *, excluded_reason: str | None = None) -> Member
 ```
 
-*No docstring.*
+What a study records of one experiment folder, read from its path and its config.
+
+**Args:**
+
+- `exp_dir`: The experiment folder.
+- `excluded_reason`: Why the study leaves it out; ``None`` keeps it in.
 
 ### `study.study_members`
 
@@ -1347,7 +1389,7 @@ corpus_includes_added: list[str] = field(default_factory=list)  # Globs added to
 applied: bool = False
 ```
 
-*No docstring.*
+What `friendchip study sync` created, changed and could not read, study by study.
 
 #### `study.SyncReport.sources_incomplete`
 
@@ -1448,7 +1490,11 @@ reads that are no part of an experiment's identity (the dose splits), so
 def manifest_path(study_dir: str | Path) -> Path
 ```
 
-*No docstring.*
+Where the record of what a study's outputs were built from lies.
+
+**Args:**
+
+- `study_dir`: The study folder.
 
 ### `study.load_manifest`
 
@@ -1456,7 +1502,12 @@ def manifest_path(study_dir: str | Path) -> Path
 def load_manifest(study_dir: str | Path) -> dict[str, Any]
 ```
 
-*No docstring.*
+The record of what a study's outputs were built from; empty when there is none or
+it cannot be read.
+
+**Args:**
+
+- `study_dir`: The study folder.
 
 ### `study.output_kind`
 
@@ -1544,7 +1595,8 @@ new: list[str] = field(default_factory=list)
 recorded_elsewhere: str = ''  # Where the recorded build was written, when the entry says AND it is not the file in the study directory — i.e. when the record cannot speak for what is there. Empty in the ordinary case.
 ```
 
-*No docstring.*
+Whether one pooled output of a study still matches the experiments it was built
+from, member by member.
 
 #### `study.OutputStatus.verdict`
 
@@ -1581,7 +1633,8 @@ axis_disagreement: dict[str, list[str]]
 analyses: list[AnalysisStatus] = field(default_factory=list)  # What was made from the aggregate (`growth-significance-multi`), when there.
 ```
 
-*No docstring.*
+A study's members, its pooled outputs and the analyses made from them, as
+`friendchip study status` prints them.
 
 #### `study.StudyStatus.not_analysed`
 

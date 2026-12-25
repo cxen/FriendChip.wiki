@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.factors`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -843,11 +843,9 @@ def build_group_map(source_dir: Path, config: dict | None = None) -> dict[int, A
 
 ``{position: value}`` for the bound ``group_by`` factor.
 
-The single replacement for the four identical ``_build_cm_map`` copies in
-single_cell_analysis / growth_depth_analysis / interaction_model /
-lineage_selection (growth_time_analysis imported a fifth). Each parsed
-``cm_concentrations.csv`` and did ``float(row.Cm)``, so a categorical axis
-came back empty and the runner grouped everything together in silence.
+The one reader of that mapping, for every runner. A runner never parses
+``cm_concentrations.csv`` itself: a ``float`` over its levels empties a
+categorical axis, and everything is then grouped together in silence.
 
 Values may be numeric OR categorical — they are group KEYS. A caller that
 needs numbers (a dose-response plot) must check ``is_numeric_map`` first;
@@ -936,6 +934,28 @@ the positions the sheet does not let the door bind (never guessed), and
 
 - `source_dir`: The experiment's source directory, whose sample sheet is read.
 - `config`: The experiment config, or ``None``; ``channels.selected`` (less Phase) names the acquired channels the strains are bound to, GFP and mCherry when it names none.
+
+### `_helpers.cell_type_kept_whole`
+
+```python
+def cell_type_kept_whole(df: Any, scope: str) -> str | None
+```
+
+The cell type every row of a study's ``interface_<R>um`` table says the
+scope keeps over the whole chamber, as the figures' legends name it, or
+None (the scope line then says "partner").
+
+A study has no scope record to ask, as one experiment's figures do, but
+growth_analysis keeps the prototroph whole, so it is the cell type of the
+rows declared prototroph, whichever channel carries it in a member. None
+when nothing says (an aggregate without the identity columns, or any strain
+row its member's record does not bind, whose kept channel is unknown) and
+when the members name different types.
+
+**Args:**
+
+- `df`: The scope's rows of the study's table, before any gate.
+- `scope`: The scope's name.
 
 ### `_helpers.cell_type_of`
 
@@ -2105,6 +2125,23 @@ stage, and return :func:`reporter_exclusion_details` for ``details``.
 - `excluded`: ``{position number: reason}`` (:func:`reporter_exclusions`).
 - `stage`: The stage name that starts each warning.
 
+### `_helpers.marker_channel`
+
+```python
+def marker_channel(config: Mapping[str, Any]) -> tuple[str | None, str | None]
+```
+
+``(marker, None)``: the one colour the sheet's strains name beside an
+non-fluorescent strain (``acquisition.nonfluorescent_strain``), or ``(None, reason)``.
+
+A selected colour no strain names is not the marker: GFP acquired only to give the
+cells the same light exposure changes nothing. Read from the sheet and
+never from the folders on disk.
+
+**Args:**
+
+- `config`: The experiment config: its source directory locates the sample sheet and ``channels.selected`` names the colours.
+
 ### `_helpers.member_cell_identity`
 
 ```python
@@ -2218,6 +2255,18 @@ masks" — its definition of a real failure.
 - `declared`: ``{position: channels holding a strain}`` (`declared_channels`, `sheet_channel_declaration`); ``None`` or empty declares nothing, so the answer is False.
 - `pos_num`: The position number; ``None``, or a position the sheet does not list, gives False.
 - `channel`: The channel name; Phase is never declared strain-free.
+
+### `_helpers.nonfluorescent_strain_refusal`
+
+```python
+def nonfluorescent_strain_refusal(config: Mapping[str, Any]) -> str | None
+```
+
+Why a run with ``acquisition.nonfluorescent_strain`` on cannot start, or None.
+
+**Args:**
+
+- `config`: The experiment config; None with the switch off.
 
 ### `_helpers.note_coupling`
 
@@ -2912,6 +2961,25 @@ the coupled gate reads each row's own experiment.
 
 - `frame`: A pandas DataFrame of growth rows; copied. The split is read from ``split_label``. A row without one is True only when *splits* is non-empty.
 - `splits`: The experiment's declared dose split tokens (`dose_splits`, already sanitised); empty means none declared.
+
+### `_helpers.strains_without_channel`
+
+```python
+def strains_without_channel(config: Mapping[str, Any]) -> dict[int, tuple[str, ...]]
+```
+
+``{position: strains whose name spells no selected channel}``, from the sheet.
+
+Only a position whose cell packs two or more strains, one of them naming a
+selected channel, is listed: there the sheet says a second strain shares the
+chamber with the labelled one, and no image can tell the two apart. The names are
+read as `declared_channels` reads them. Empty for a single strain, for a cell
+naming no channel at all (a label-free experiment), with no sheet, and when the
+fluorescence is a reporter and labels no strain.
+
+**Args:**
+
+- `config`: The experiment config: its source directory locates the sample sheet, ``channels.selected`` names the channels, and ``acquisition.fluorescence_is_expression`` turns the question off.
 
 ### `_helpers.study_replicate_gate`
 

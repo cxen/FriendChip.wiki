@@ -82,11 +82,21 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Some experiments measure how much a reporter is expressed instead of using colour to tell strains apart; this switches FriendChip from sorting cells by colour to measuring each cell's fluorescence.
 
-**What it does.** For one strain whose every cell carries the reporters. Phase is segmented and tracked, and cells are **not** sorted into GFP and mCherry. Each other channel is measured per cell (`intensity_mean_<channel>`) with its backgrounds. Every channel is exported unstretched. Changing it means re-exporting and re-running from segmentation.
+**What it does.** For one strain whose every cell carries the reporters. Phase is segmented and tracked, and cells are **not** sorted into GFP and mCherry. Each other channel is measured per cell (`intensity_mean_<channel>`) with its backgrounds. Every channel is exported unstretched. Not together with **One strain is not fluorescent**: segmentation refuses the pair. Changing it means re-exporting and re-running from segmentation.
 
 | Config key | Default |
 |---|---|
 | `acquisition.fluorescence_is_expression` | `false` |
+
+### One strain is not fluorescent
+
+**Why it is here.** Without this, a strain with no colour of its own cannot be told from the labelled one, and segmentation refuses the position.
+
+**What it does.** For a co-culture where only one strain carries a fluorophore. In the sample sheet, write the other strain's name without one (`StrainA-mCherry + StrainB`). Its cells are the Phase cells the labelled strain's colour does not mark, stored as the channel `NonFluor`. No second colour is needed; one you acquired anyway is never used to tell the strains apart. The two **Derive … from Phase** switches and the identity rule are then not read. Not together with **Fluorescence is expression**: segmentation refuses the pair. Changing it means re-running from segmentation.
+
+| Config key | Default |
+|---|---|
+| `acquisition.nonfluorescent_strain` | `false` |
 
 ## Crop / Stabilisation
 
@@ -340,7 +350,7 @@ This page is generated from the source each time the wiki is published; do not e
 |---|---|
 | `segmentation.omnipose.model_fluorescence` | blank |
 
-#### Omnipose knob channels
+#### Applies to (Omnipose settings)
 
 **Why it is here.** The tuned Omnipose settings help on Phase but can hurt on a fluorescence channel, so you choose where they apply.
 
@@ -349,6 +359,14 @@ This page is generated from the source each time the wiki is published; do not e
 | Config key | Default |
 |---|---|
 | `segmentation.omnipose.channels` | `["Phase"]` |
+
+#### Segmentation preview
+
+**Why it is here.** To see what a setting does to your cells before you segment a whole experiment with it.
+
+**What it does.** One frame segmented at the settings on this page, beside the mask already saved for it. The same code as a run. The preview saves no mask; a setting you edit is saved as usual. Blank frame = the middle one. **Correct…** opens the masks in an editor.
+
+This control writes no config key.
 
 #### Identity rule
 
@@ -598,7 +616,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** To analyse only the periods you are interested in, which saves time on a long experiment.
 
-**What it does.** Split names to analyse, comma-separated (for example `starvedDrug`). Blank = every split. Proximity and depth read this list too. The time series and radius sweep have their own. Single-cell analysis, data quality, the interaction model and lineage selection read every split. Re-run the analyses after changing it.
+**What it does.** Split names to analyse, comma-separated (for example `starvedDrug`). Blank = every split. Proximity and depth read this list too. The time series and radius sweep have their own. Single-cell analysis, data quality, the interaction model and lineage selection have none: they read every split growth analysis has cut, so one never selected here is skipped. Re-run the analyses after changing it.
 
 | Config key | Default |
 |---|---|
@@ -625,7 +643,7 @@ This page is generated from the source each time the wiki is published; do not e
 |---|---|
 | `growth_analysis.rsquared_threshold` | `0.0` |
 
-#### Max step growth rate
+#### Max step rate
 
 **Why it is here.** No cell grows faster than a certain rate, so a sudden jump in area means a segmentation error; this sets where that line is drawn.
 
@@ -673,7 +691,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Colours and the analyses that compare strains need to know which channel is the prototroph and which the auxotroph; the sample sheet usually says, and this corrects it when it is wrong.
 
-**What it does.** Which channel holds which cell type. **Purple = prototroph**, **yellow = auxotroph** (a second auxotroph indigo). Detected from the sample sheet; set only to override. *Roles not declared* means the sample sheet decides, so it gives green/red only where the sheet declares no roles.
+**What it does.** Which channel holds which cell type. **Purple = prototroph**, **yellow = auxotroph** (a second auxotroph indigo). Detected from the sample sheet; set only to override. *From the sample sheet* gives green/red only where the sheet names no roles.
 
 | Config key | Default |
 |---|---|
@@ -1095,7 +1113,7 @@ This page is generated from the source each time the wiki is published; do not e
 
 **Why it is here.** Several positions at once on a GPU run faster, until the card runs out of memory; this caps how many.
 
-**What it does.** Most jobs at once on each GPU (default 6, from 1 to 64; a 0 is saved as 6). Free VRAM, cores and RAM can lower the count. Segmentation and tracking can set their own; tracking's is 12 unless set to 0. Choose the cards with `CUDA_VISIBLE_DEVICES`.
+**What it does.** Most jobs at once on each GPU (default 6, from 1 to 64; a 0 is saved as 6, and a value between 0 and 1 as 1). Free VRAM, cores and RAM can lower the count. Segmentation and tracking can set their own; tracking's is 12 unless set to 0. Choose the cards with `CUDA_VISIBLE_DEVICES`.
 
 | Config key | Default |
 |---|---|
@@ -1512,7 +1530,7 @@ This control writes no config key.
 
 **Why it is here.** A run can take hours; a message as each stage finishes saves you checking the terminal. Pick the services you actually read.
 
-**What it does.** Every ticked service sends. Each keeps its own switch and credentials, so unticking one loses nothing. Untick all to turn notifications off.
+**What it does.** A service sends when it is ticked here and its own switch below is on. Unticking one keeps its settings. Untick all to turn notifications off.
 
 | Config key | Default |
 |---|---|

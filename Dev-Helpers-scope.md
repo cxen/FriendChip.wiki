@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.scope`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -233,6 +233,14 @@ FAMILY_COLOURS: dict[str, str] = ...
 ```
 
 A spectral family's colour, for a channel whose name spells a family but no fluorophore above: ``Green`` / ``Red`` (the shipped demo's neutral names), ``mScarlet``, ``Cy5``. Without it two such channels with no Culture word drew grey and grey.
+
+### `_helpers.FIGURE_COLOURS_COLUMN`
+
+```python
+FIGURE_COLOURS_COLUMN = 'figure_colours'
+```
+
+The same record as JSON text, on each row of a study's aggregate and in the warehouse's ``experiments`` table (`member_figure_colours`).
 
 ### `_helpers.FILE_POSITIONS_KEY`
 
@@ -2240,6 +2248,26 @@ to draw: no resolved opening, or a fraction of 0 (the ROI-edge form).
 - `w`: The mask frame's width in pixels.
 - `side`: The chamber's opening edge, `"top"` or `"bottom"` (from the crop/stab rectangles); anything else, `None` included, gives `None`.
 
+### `_helpers.follow_recorded_colours`
+
+```python
+def follow_recorded_colours(frame: Any, stage: str) -> Any
+```
+
+A study's rows with each group's recorded colour as its ``identity_colour``.
+
+The one place a study runner turns `FIGURE_COLOURS_COLUMN` into the colour it
+draws (`recorded_group_colours` over the cell types, `factors.cell_type_of`).
+Call it on the whole table, before any scope, split or gate, so that a group has
+one colour in every figure. The record column is dropped; a table without it, or
+whose members all use the usual colours, keeps every other column as it is.
+Members that differ are logged once.
+
+**Args:**
+
+- `frame`: The study's rows (a pandas DataFrame); not modified.
+- `stage`: The stage's name, for the log line.
+
 ### `_helpers.force_recompute`
 
 ```python
@@ -2504,6 +2532,24 @@ for the keys it needs and supplies its own fallback.
 
 - `exp_dir`: The member experiment's directory, where its `friendchip_config.json` would be.
 
+### `_helpers.member_figure_colours`
+
+```python
+def member_figure_colours(config: Mapping[str, Any] | None, analysis_dir: Path) -> str
+```
+
+A study member's figure colours as JSON text, for `FIGURE_COLOURS_COLUMN`.
+
+The member's ``figure_colours.json`` when it has one. A member analysed before
+that file existed is resolved from its config now, through
+`figure_colour_overrides`. ``"{}"`` means its figures use the usual colours, and
+``""`` that nothing says.
+
+**Args:**
+
+- `config`: The member's experiment config; None or empty resolves nothing.
+- `analysis_dir`: The member's ``Growth_rates_analysis/`` directory.
+
 ### `_helpers.member_tiff_root`
 
 ```python
@@ -2635,6 +2681,24 @@ Callers append the split suffix afterwards, so the full form is
 
 - `base`: The filename's descriptor, without split suffix or extension.
 - `metric`: The metric column the file shows; `None` or empty leaves `base` unchanged, and a column without a token is appended as spelled.
+
+### `_helpers.nonfluorescent_strain`
+
+```python
+def nonfluorescent_strain(
+    config: Mapping[str, Any] | None,
+    *,
+    invalid: bool | None = None,
+) -> bool
+```
+
+``acquisition.nonfluorescent_strain``: one strain of a co-culture has no
+fluorescence, and is what the labelled strain's marker does not call.
+
+**Args:**
+
+- `config`: The experiment config; absent or null means False.
+- `invalid`: As in `fluorescence_is_expression`: the value for anything but a JSON bool, for a reader that must never raise. `None` refuses.
 
 ### `_helpers.not_acquired_by_dir`
 
@@ -3266,6 +3330,23 @@ no range.
 - `config`: The experiment config; only `splits.split_ranges` is read.
 - `split_token`: The sanitised split token, matched against each configured name, sanitised or as written (case ignored). `None`, empty or the root token gives `None`.
 
+### `_helpers.splits_were_removed`
+
+```python
+def splits_were_removed(config: Any) -> bool
+```
+
+Whether *config* says the experiment has no splits, for a reader of its outputs.
+
+True for a config whose ``splits.split_ranges`` is an empty list; False when it
+lists any, an entry with an unusable range included, and when there is no such list
+to say (a member with no config). A split
+folder standing beside an unsplit run's own files is then an earlier run's.
+
+**Args:**
+
+- `config`: The experiment config, or anything else for none.
+
 ### `_helpers.stale_cut_refusal`
 
 ```python
@@ -3606,3 +3687,20 @@ as it is.
 
 - `text`: The refusal or error text the line quotes.
 - `pos_name`: The position the line already names.
+
+### `_helpers.write_figure_colours`
+
+```python
+def write_figure_colours(config: Mapping[str, Any], analysis_dir: Path) -> Path
+```
+
+Record the colours this experiment's figures draw its channels in.
+
+Writes `figure_colour_overrides`'s answer to ``figure_colours.json``, atomically.
+An experiment that draws every channel in its usual colour records ``{}``, so
+"none" is told apart from "not recorded". Study figures follow the record.
+
+**Args:**
+
+- `config`: The experiment config.
+- `analysis_dir`: The experiment's ``Growth_rates_analysis/`` directory.

@@ -1,6 +1,6 @@
 # API: Runner helpers
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 The public names of `friendchip.runners._helpers`, by submodule. Each links to its full entry in the Developer reference, which also lists the underscore helpers.
 
@@ -83,6 +83,7 @@ Partner and own-channel density around a cell: the one implementation.
 | [`FrameDiskSampler`](Dev-Helpers-density#_helpersframedisksampler) | One frame's row prefix sums, sampled per radius at cell coordinates. |
 | [`NeighbourhoodCounts`](Dev-Helpers-density#_helpersneighbourhoodcounts) | Exact per-cell counts at each radius, aligned with the cells passed in. |
 | [`OUTSIDE_CHAMBER_RULE`](Dev-Helpers-density#_helpersoutside_chamber_rule) | The rule a lineage row is left out of every analysis by: its rounded centroid (`centroid_pixels`) lies past a measured wall, outside the pixels `chamber_bounds` keeps. |
+| [`PERIMETER_DEFINITION`](Dev-Helpers-density#_helpersperimeter_definition) | How `perimeter_profile` measures a neighbourhood, for a record that stores one. |
 | [`PROXIMITY_CSV_NAME`](Dev-Helpers-density#_helpersproximity_csv_name) | Written by the ``proximity`` stage beside each channel's lineage outputs. |
 | [`centroid_pixels`](Dev-Helpers-density#_helperscentroid_pixels) | ``(ys, xs)`` as int64 pixel indices — the one rounding rule (``np.rint``). |
 | [`chamber_bounds`](Dev-Helpers-density#_helperschamber_bounds) | The chamber's pixels in a frame, ``(row0, row1, col0, col1)`` half-open. |
@@ -93,8 +94,9 @@ Partner and own-channel density around a cell: the one implementation.
 | [`interface_verdicts`](Dev-Helpers-density#_helpersinterface_verdicts) | ``{distance: {(trackID, frame): at the interface}}`` from the proximity table. |
 | [`neighbourhood_counts`](Dev-Helpers-density#_helpersneighbourhood_counts) | Own (focal cell excluded) and partner counts plus disk area, per radius. |
 | [`outside_chamber`](Dev-Helpers-density#_helpersoutside_chamber) | Whether each centroid lies outside the chamber (`OUTSIDE_CHAMBER_RULE`). |
-| [`own_fraction_column`](Dev-Helpers-density#_helpersown_fraction_column) |  |
-| [`partner_fraction_column`](Dev-Helpers-density#_helperspartner_fraction_column) |  |
+| [`own_fraction_column`](Dev-Helpers-density#_helpersown_fraction_column) | The proximity table's column for the share of a cell's surroundings its own strain covers. |
+| [`partner_fraction_column`](Dev-Helpers-density#_helperspartner_fraction_column) | The proximity table's column for the share of a cell's surroundings the other strain covers. |
+| [`perimeter_profile`](Dev-Helpers-density#_helpersperimeter_profile) | ``(partner, both)`` pixels WITHIN each distance of each cell's own outline. |
 | [`rows_outside_chamber`](Dev-Helpers-density#_helpersrows_outside_chamber) | ``(left out, reason not applied)``: which rows of a lineage table lie past a measured wall (`outside_chamber`), the one row rule every reader shares. |
 
 ## [`depth_time`](Dev-Helpers-depth_time)
@@ -219,6 +221,7 @@ Experiment factors: the treatments a sample sheet gives each position.
 | [`cell_group_looks`](Dev-Helpers-factors#_helperscell_group_looks) | ``{group: {"label", "color"}}`` of an experiment whose plate mixes orientations. |
 | [`cell_identity`](Dev-Helpers-factors#_helperscell_identity) | ``{position: {channel: {"strain", "culture", "role"}}}`` from the sample sheet. |
 | [`cell_identity_record`](Dev-Helpers-factors#_helperscell_identity_record-1) | The `CELL_IDENTITY_RECORD` content, computed from the sheet now. |
+| [`cell_type_kept_whole`](Dev-Helpers-factors#_helperscell_type_kept_whole) | The cell type every row of a study's ``interface_<R>um`` table says the scope keeps over the whole chamber, as the figures' legends name it, or None (the scope line then says "partner"). |
 | [`cell_type_of`](Dev-Helpers-factors#_helperscell_type_of) | Each row's cell type, the group a STUDY pools by: a swapped member's mCherry prototroph pools with the usual members' GFP prototrophs, because both are the prototroph. |
 | [`cell_type_token`](Dev-Helpers-factors#_helperscell_type_token) | A cell type as it appears in a file name: ``Prototroph``, ``Auxotroph_1``, ``GFP_role_not_declared`` — readable, case kept, like the channel tokens it replaces (``tukey_GFP``). |
 | [`channel_groups`](Dev-Helpers-factors#_helperschannel_groups) | *channels* as the groups `experiment_cell_groups` left in *frame*: each channel itself, or — where it was split by cell type — its groups, in the channel's place. |
@@ -275,12 +278,14 @@ Experiment factors: the treatments a sample sheet gives each position.
 | [`load_strains`](Dev-Helpers-factors#_helpersload_strains) | Strain properties keyed by the sheet's value **verbatim**. |
 | [`log_declared_exclusions`](Dev-Helpers-factors#_helperslog_declared_exclusions) | Name each declared exclusion WITH its reason in the run log, once per stage, and return :func:`declared_exclusion_details` for ``details``. |
 | [`log_reporter_exclusions`](Dev-Helpers-factors#_helperslog_reporter_exclusions) | Name each reporter-only exclusion WITH its reason in the run log, once per stage, and return :func:`reporter_exclusion_details` for ``details``. |
+| [`marker_channel`](Dev-Helpers-factors#_helpersmarker_channel) | ``(marker, None)``: the one colour the sheet's strains name beside an non-fluorescent strain (``acquisition.nonfluorescent_strain``), or ``(None, reason)``. |
 | [`member_cell_identity`](Dev-Helpers-factors#_helpersmember_cell_identity) | A member experiment's identity for a cross-experiment reader: ``(record, source)``. |
 | [`merged_style`](Dev-Helpers-factors#_helpersmerged_style) | One style for a picture showing several positions, or ``None``. |
 | [`min_cells_per_frame`](Dev-Helpers-factors#_helpersmin_cells_per_frame-1) | THE resolver for ``growth_analysis.min_cells_per_frame``, the threshold every caller of :func:`drop_sparse_channels` passes. |
 | [`mixed_channels`](Dev-Helpers-factors#_helpersmixed_channels) | ``{channel: [cell types]}`` for each channel the record binds to MORE than one cell type across the experiment's positions (a plate mixing orientations). |
 | [`name_axis_columns`](Dev-Helpers-factors#_helpersname_axis_columns) | Rename the internal ``level`` columns to the bound factor's column name. |
 | [`no_strain_declared`](Dev-Helpers-factors#_helpersno_strain_declared) | Does the sheet say this position holds NO strain in this channel? |
+| [`nonfluorescent_strain_refusal`](Dev-Helpers-factors#_helpersnonfluorescent_strain_refusal) | Why a run with ``acquisition.nonfluorescent_strain`` on cannot start, or None. |
 | [`note_coupling`](Dev-Helpers-factors#_helpersnote_coupling) | The coupled gate's "not applied" reason for one split: a pair is bound but no dose split is declared, so the partner is judged by nothing. |
 | [`note_coupling_by_split`](Dev-Helpers-factors#_helpersnote_coupling_by_split) | `note_coupling` for each split ``frame`` holds, for a verdict drawn over a table that spans splits: the key is the row's ``split_label`` as written, ``"root"`` for a row with none (and for a table without the column). |
 | [`note_sparse`](Dev-Helpers-factors#_helpersnote_sparse) | The sparse gate's own "could not run" reason for one split: no count table, or a table without the cell-count column, so no position was judged sparse. |
@@ -313,6 +318,7 @@ Experiment factors: the treatments a sample sheet gives each position.
 | [`stamp_cell_identity`](Dev-Helpers-factors#_helpersstamp_cell_identity) | *frame* with `IDENTITY_COLUMNS` filled per row from *record*, joined on (position number, channel). |
 | [`stamp_declared_exclusions`](Dev-Helpers-factors#_helpersstamp_declared_exclusions) | ``frame`` with ``DECLARED_FLAG_COLUMN`` (bool) and ``DECLARED_REASON_COLUMN`` (the reason, ``""`` when not declared) from ``excluded`` (``{position number: reason}``) — the flag + reason every ``growth_data.csv`` row carries, re-stamped by a study aggregate from each member's current config. |
 | [`stamp_dose_splits`](Dev-Helpers-factors#_helpersstamp_dose_splits) | ``frame`` with ``DOSE_SPLIT_COLUMN`` (bool): is the row's split one of ``splits`` (:func:`dose_splits`, sanitised tokens)? |
+| [`strains_without_channel`](Dev-Helpers-factors#_helpersstrains_without_channel) | ``{position: strains whose name spells no selected channel}``, from the sheet. |
 | [`study_replicate_gate`](Dev-Helpers-factors#_helpersstudy_replicate_gate) | The gate for a study aggregate: the default threshold (no single experiment's settings apply) and each row's own declaration, role and dose split columns. |
 | [`unbound_identity`](Dev-Helpers-factors#_helpersunbound_identity) | ``{position: why the sheet cannot bind it}`` — what `cell_identity` left out. |
 | [`unknown_declared_positions`](Dev-Helpers-factors#_helpersunknown_declared_positions) | The declared positions *known* does not hold, sorted: THE test of "is each position a declared exclusion names a real one?". |
@@ -377,7 +383,7 @@ Atomic on-disk I/O for runner outputs: JSON (re-exported from config.store), HDF
 | [`restore_track_identity`](Dev-Helpers-io#_helpersrestore_track_identity) | Re-key an ``_updated.csv`` frame by the original lineage ``trackID``. |
 | [`save_csv_atomic`](Dev-Helpers-io#_helperssave_csv_atomic) | Write a CSV that an interrupted run cannot leave half-written. |
 | [`save_h5_atomic`](Dev-Helpers-io#_helperssave_h5_atomic) | Write an HDF5 file atomically with ESTALE retry for network filesystems. |
-| [`save_json_atomic`](Dev-Helpers-io#_helperssave_json_atomic) |  |
+| [`save_json_atomic`](Dev-Helpers-io#_helperssave_json_atomic) | Write ``data`` as JSON in one step: a reader sees the old file or the new one, never a part. |
 | [`save_npy_atomic`](Dev-Helpers-io#_helperssave_npy_atomic) | `np.save` that an interrupted run cannot leave half-written. |
 | [`save_parquet_atomic`](Dev-Helpers-io#_helperssave_parquet_atomic) | Write a parquet table through a same-directory temp file and one rename. |
 | [`save_text_atomic`](Dev-Helpers-io#_helperssave_text_atomic) | Write *text* to *path* atomically: a temp file in the same directory, then ``os.replace``; removed on every exit, Ctrl-C included. |
@@ -397,6 +403,7 @@ Where a split's lineage outputs are: (position, channel, split) to its files.
 | [`POOLED_LINEAGE_KEY`](Dev-Helpers-lineage_outputs#_helperspooled_lineage_key) | ``growth_scopes.json``'s key naming lineage's own tables the run's ``growth_data.csv`` tables were pooled from, each with its fingerprint, so that a reader of a pooled table refuses it once one is rebuilt. |
 | [`PROXIMITY_FINGERPRINTED`](Dev-Helpers-lineage_outputs#_helpersproximity_fingerprinted) | Set in an interface scope's split record once its inputs also fingerprint each channel's proximity table, which the interface cell-frame selection reads (`split_input_files` with ``proximity``). |
 | [`RETRACK_ADVICE`](Dev-Helpers-lineage_outputs#_helpersretrack_advice) | The advice for a split declared outside the frames a whole-movie tree was tracked over: no cut can supply frames the movie lacks, so growth_analysis refuses to cut it, and only a re-tracked movie holds them. |
+| [`SPLIT_CUTS_DIR_NAME`](Dev-Helpers-lineage_outputs#_helperssplit_cuts_dir_name) | Inside a whole-movie ``lineage/``: one folder per split, holding that split's two tables cut out of the movie's. |
 | [`SPLIT_CUT_RECORD_NAME`](Dev-Helpers-lineage_outputs#_helperssplit_cut_record_name) | Written last into a split's cut folder: the window its tables were cut to and the rule that cut them. |
 | [`SPLIT_CUT_RULE`](Dev-Helpers-lineage_outputs#_helperssplit_cut_rule) | The cut rule's name in that record: rule P, a split's statistics from its own frames only. |
 | [`SplitLineage`](Dev-Helpers-lineage_outputs#_helperssplitlineage) | One (position, channel, split)'s lineage outputs. |
@@ -513,6 +520,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`DISTANCE_DIR`](Dev-Helpers-scope#_helpersdistance_dir) |  |
 | [`ExperimentStyle`](Dev-Helpers-scope#_helpersexperimentstyle) | The colour/label vocabulary of one experiment, built from its sheet. |
 | [`FAMILY_COLOURS`](Dev-Helpers-scope#_helpersfamily_colours) | A spectral family's colour, for a channel whose name spells a family but no fluorophore above: ``Green`` / ``Red`` (the shipped demo's neutral names), ``mScarlet``, ``Cy5``. |
+| [`FIGURE_COLOURS_COLUMN`](Dev-Helpers-scope#_helpersfigure_colours_column) | The same record as JSON text, on each row of a study's aggregate and in the warehouse's ``experiments`` table (`member_figure_colours`). |
 | [`FILE_POSITIONS_KEY`](Dev-Helpers-scope#_helpersfile_positions_key) | Runtime-only config key the CLI sets beside a ``--positions`` override: the ``positions.selected`` list the config FILE holds, which the override replaced for this run. |
 | [`FIT_STATUS_OK`](Dev-Helpers-scope#_helpersfit_status_ok) | --------------------------------------------------------------------------- THE RESULT-USABILITY CONTRACT — defined once here, honoured by every consumer of a Greulich fit: this runner's MIC bar, its MIC markers and its CLI summary, and `growth_database`'s `v_ic50_across_dates`. |
 | [`FIT_STATUS_UNCONSTRAINED`](Dev-Helpers-scope#_helpersfit_status_unconstrained) |  |
@@ -599,6 +607,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`fluorophore_colour`](Dev-Helpers-scope#_helpersfluorophore_colour) | A channel's own colour — the fallback when its cell type has none: its fluorophore's (`FLUOROPHORE_COLOURS`), else its name's spectral family's (`FAMILY_COLOURS`), else grey. |
 | [`flux_line_depth_frac`](Dev-Helpers-scope#_helpersflux_line_depth_frac) | ``growth_of.flux_line_depth_frac``, clamped to [0, 0.45]; THE resolver. |
 | [`flux_line_image_row`](Dev-Helpers-scope#_helpersflux_line_image_row) | The image row growth_of's flux line sits on, or None when there is none to draw: no resolved opening, or a fraction of 0 (the ROI-edge form). |
+| [`follow_recorded_colours`](Dev-Helpers-scope#_helpersfollow_recorded_colours) | A study's rows with each group's recorded colour as its ``identity_colour``. |
 | [`force_recompute`](Dev-Helpers-scope#_helpersforce_recompute) | True when the user asked for a full recompute (``--force``). |
 | [`forget_sheet_narrowing`](Dev-Helpers-scope#_helpersforget_sheet_narrowing) | Let the next stage state its sheet-declared channel skip again. |
 | [`frame_interval_min`](Dev-Helpers-scope#_helpersframe_interval_min) | The nominal minutes between frames: ``growth_analysis.time_between_images_min``, or its default when unset (`declared_interval_min`, which refuses a bad value). |
@@ -613,6 +622,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`kept_split_tokens`](Dev-Helpers-scope#_helperskept_split_tokens) | The tokens of the split folders whose outputs a reader takes. |
 | [`logger`](Dev-Helpers-scope#_helperslogger) |  |
 | [`member_config`](Dev-Helpers-scope#_helpersmember_config) | A member experiment's own ``friendchip_config.json``, as stored. |
+| [`member_figure_colours`](Dev-Helpers-scope#_helpersmember_figure_colours) | A study member's figure colours as JSON text, for `FIGURE_COLOURS_COLUMN`. |
 | [`member_tiff_root`](Dev-Helpers-scope#_helpersmember_tiff_root) | A member experiment's TIFF root, as `_tiff_root` resolves it for that member. |
 | [`metric_owner`](Dev-Helpers-scope#_helpersmetric_owner) | The metric a filename is tagged with, or None — by WHOLE token, longest first. |
 | [`metric_token`](Dev-Helpers-scope#_helpersmetric_token) | Short, self-explaining discriminator for a growth-trajectory metric. |
@@ -620,6 +630,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`movie_channel_colour`](Dev-Helpers-scope#_helpersmovie_channel_colour) | ``#RRGGBB``: the colour the Movies tab draws ``channel`` in, globally. |
 | [`name_list`](Dev-Helpers-scope#_helpersname_list) | A configured list of names — positions, channels — as clean strings. |
 | [`name_with_metric`](Dev-Helpers-scope#_helpersname_with_metric) | ``<base>_<metric-token>`` — the qualifier FOLLOWS what the file shows. |
+| [`nonfluorescent_strain`](Dev-Helpers-scope#_helpersnonfluorescent_strain) | ``acquisition.nonfluorescent_strain``: one strain of a co-culture has no fluorescence, and is what the labelled strain's marker does not call. |
 | [`not_acquired_by_dir`](Dev-Helpers-scope#_helpersnot_acquired_by_dir) | ``{(PosNN, channel): frames}`` the export recorded as not acquired, for every channel that has any. |
 | [`not_acquired_frames`](Dev-Helpers-scope#_helpersnot_acquired_frames) | The frames of ``position``/``channel`` the export recorded as not acquired (`not_acquired_by_dir`); empty when none are. |
 | [`optical_flow_channel_dirs`](Dev-Helpers-scope#_helpersoptical_flow_channel_dirs) | Return ``(channel, channel_dir)`` under one ``<mask>_<pairing>`` directory. |
@@ -651,6 +662,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`source_position_number`](Dev-Helpers-scope#_helperssource_position_number) | `source_position` for a position number: a chamber's acquired number. |
 | [`split_left_uncut`](Dev-Helpers-scope#_helperssplit_left_uncut) | Whether ``growth_analysis.selected_splits`` leaves ``split`` out. |
 | [`split_range_for_token`](Dev-Helpers-scope#_helperssplit_range_for_token) | The configured ``(start, end)`` frames of one split token, or ``None``. |
+| [`splits_were_removed`](Dev-Helpers-scope#_helperssplits_were_removed) | Whether *config* says the experiment has no splits, for a reader of its outputs. |
 | [`stale_cut_refusal`](Dev-Helpers-scope#_helpersstale_cut_refusal) | Why a stage cannot read these splits' growth tables, or ``None``. |
 | [`study_type_colours`](Dev-Helpers-scope#_helpersstudy_type_colours) | Cell type to colour, for a figure that pools several experiments. |
 | [`style_or_blank`](Dev-Helpers-scope#_helpersstyle_or_blank) | *expt_config* itself, or ``""`` when nothing resolved. |
@@ -665,6 +677,7 @@ Config / path / frame-range resolvers, output-dir constants, and the base loggin
 | [`with_figure_colours`](Dev-Helpers-scope#_helperswith_figure_colours) | *style* carrying *source*'s figure colours (`ExperimentStyle.figure_colours`). |
 | [`with_position_label`](Dev-Helpers-scope#_helperswith_position_label) | ``df`` with `POSITION_LABEL_COLUMN` right after its integer ``column``. |
 | [`without_position_prefix`](Dev-Helpers-scope#_helperswithout_position_prefix) | ``text`` without the position a refusal begins with, for a line that names it. |
+| [`write_figure_colours`](Dev-Helpers-scope#_helperswrite_figure_colours) | Record the colours this experiment's figures draw its channels in. |
 
 ## [`split_resume`](Dev-Helpers-split_resume)
 
@@ -706,6 +719,7 @@ Where a timelapse's medium switched, and where each stretch of it is steady.
 | [`disturbance_rule`](Dev-Helpers-timeline#_helpersdisturbance_rule) | The constants `shared_disturbances` decides by: part of the key a growth fit and the record are current under, so a changed rule labels again. |
 | [`disturbances_held`](Dev-Helpers-timeline#_helpersdisturbances_held) | For each run of *window_len* consecutive rows of one track, the disturbed frames it holds. |
 | [`disturbed_window_summaries`](Dev-Helpers-timeline#_helpersdisturbed_window_summaries) | How many growth windows hold a shared disturbance, for the stage message and ``status``: one line saying what is counted, one per split that has any. |
+| [`draw_switch_evidence_figure`](Dev-Helpers-timeline#_helpersdraw_switch_evidence_figure) | ``data_quality_switch_<frame>``: what ``switch_evidence`` is read from, over `SWITCH_VIEW_H` on either side of one declared switch. |
 | [`draw_switch_figure`](Dev-Helpers-timeline#_helpersdraw_switch_figure) | ``data_quality_medium_switch``: the traces the switch detector read. |
 | [`find_shared_disturbances`](Dev-Helpers-timeline#_helpersfind_shared_disturbances) | Look for the movie's shared disturbances in the tables lineage wrote: the record growth_analysis labels its windows by. |
 | [`frames_inside`](Dev-Helpers-timeline#_helpersframes_inside) | The disturbed frames a growth window inside *window* could hold: the jump at frame f is the step from f-1 to f, so both must lie in it. |
@@ -732,7 +746,7 @@ One door for writing MP4s: NVENC on the GPU, with a graceful CPU fallback.
 | [`NVENC_CODEC`](Dev-Helpers-video#_helpersnvenc_codec) |  |
 | [`NVENC_MIN_DIM`](Dev-Helpers-video#_helpersnvenc_min_dim) |  |
 | [`encode_pngs_to_mp4`](Dev-Helpers-video#_helpersencode_pngs_to_mp4) | Encode an ordered list of PNGs to an MP4 through :func:`open_video_writer`. |
-| [`ffmpeg_available`](Dev-Helpers-video#_helpersffmpeg_available) |  |
+| [`ffmpeg_available`](Dev-Helpers-video#_helpersffmpeg_available) | Whether an ``ffmpeg`` program is on the path. |
 | [`ffmpeg_bin`](Dev-Helpers-video#_helpersffmpeg_bin) | Absolute path to the ffmpeg binary (falls back to bare name for PATH lookup). |
 | [`nvenc_available`](Dev-Helpers-video#_helpersnvenc_available) | True iff the ffmpeg binary can actually encode with NVENC on this machine. |
 | [`open_video_writer`](Dev-Helpers-video#_helpersopen_video_writer) | Open a writer: NVENC → libx264 → cv2 mp4v, first one that opens. |

@@ -1,6 +1,6 @@
 # Developer reference: `_helpers.compute`
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 Import every name below from the package, never the submodule: `from friendchip.runners._helpers import X`. Underscore names are included: this page documents the shared helpers' whole import surface.
 
@@ -22,6 +22,7 @@ class GpuExecutionPlan
     cpu_threads: int | None,
     ram_per_job_bytes: int | None,
     init_gpu_in_worker: bool,
+    torch_threads: int | None = None,
 ) -> None
 ```
 
@@ -36,6 +37,7 @@ vram_fraction: float | None
 cpu_threads: int | None
 ram_per_job_bytes: int | None
 init_gpu_in_worker: bool
+torch_threads: int | None = None  # torch's own threads per job, set by ``_give_torch_the_cores`` alone.
 ```
 
 Resolved execution plan for a GPU-capable stage.
@@ -72,7 +74,7 @@ TRACKING_BUDGET = ...
 def _apply_worker_caps(plan: GpuExecutionPlan) -> None
 ```
 
-Apply a GPU worker's real-VRAM + CPU-thread caps from its plan.
+Apply a worker's real-VRAM and CPU-thread caps from its plan.
 
 Call once at the top of every ``num_gpus>0`` ``*_job`` adapter — [INV-14] (VRAM)
 and [INV-17] (CPU threads) in a single call, so a runner can't apply one and
@@ -276,6 +278,32 @@ default.
 
 The estimate only decides how many jobs start. Host RAM has no hard cap per worker,
 so the headroom fraction and the reserve are the safety margin.
+
+### `_helpers._give_torch_the_cores`
+
+```python
+def _give_torch_the_cores(
+    plan: GpuExecutionPlan,
+    config: Mapping[str, Any],
+    *,
+    n_jobs: int,
+) -> GpuExecutionPlan
+```
+
+``plan`` with the allocated cores shared among its jobs, on a Mac's processor.
+
+Omnipose sets ``OMP_NUM_THREADS`` to 1 on Apple silicon when it is imported, so its
+network would run on one core. A plan for the GPU, and any plan on
+another machine, is returned as it is.
+
+The number of jobs is fixed here, by RAM too, so that ``run_jobs_parallel`` starts
+no more than the cores were shared among.
+
+**Args:**
+
+- `plan`: The stage's plan.
+- `config`: The experiment config, with the CPU and RAM limits.
+- `n_jobs`: How many jobs there are; 1 when they run one after another.
 
 ### `_helpers._gpu_free_bytes`
 

@@ -1,6 +1,6 @@
 # API: UI
 
-*Generated from the source (v1.5.1, commit `v1.5.1`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.ui.console`](#friendchipuiconsole)
 
@@ -51,7 +51,11 @@ Wrap the runner call inside ``with progress:`` to show the spinner.
 def print_info(message: str) -> None
 ```
 
-*No docstring.*
+Print a message to the console, in its colour.
+
+**Args:**
+
+- `message`: The text.
 
 ### `ui.console.print_success`
 
@@ -59,7 +63,11 @@ def print_info(message: str) -> None
 def print_success(message: str) -> None
 ```
 
-*No docstring.*
+Print a success to the console, in its colour.
+
+**Args:**
+
+- `message`: The text.
 
 ### `ui.console.print_warning`
 
@@ -67,7 +75,11 @@ def print_success(message: str) -> None
 def print_warning(message: str) -> None
 ```
 
-*No docstring.*
+Print a warning to the console, in its colour.
+
+**Args:**
+
+- `message`: The text.
 
 ### `ui.console.print_error`
 
@@ -75,7 +87,11 @@ def print_warning(message: str) -> None
 def print_error(message: str) -> None
 ```
 
-*No docstring.*
+Print an error to stderr, in its colour.
+
+**Args:**
+
+- `message`: The text.
 
 ### `ui.console.log_info`
 
@@ -83,7 +99,12 @@ def print_error(message: str) -> None
 def log_info(label: str, message: str) -> None
 ```
 
-*No docstring.*
+Write a message to the console, with the time and a label in front.
+
+**Args:**
+
+- `label`: Who is speaking, such as the stage.
+- `message`: The text.
 
 ### `ui.console.log_success`
 
@@ -91,7 +112,12 @@ def log_info(label: str, message: str) -> None
 def log_success(label: str, message: str) -> None
 ```
 
-*No docstring.*
+Write a success to the console, with the time and a label in front.
+
+**Args:**
+
+- `label`: Who is speaking, such as the stage.
+- `message`: The text.
 
 ### `ui.console.log_warning`
 
@@ -99,7 +125,12 @@ def log_success(label: str, message: str) -> None
 def log_warning(label: str, message: str) -> None
 ```
 
-*No docstring.*
+Write a warning to the console, with the time and a label in front.
+
+**Args:**
+
+- `label`: Who is speaking, such as the stage.
+- `message`: The text.
 
 ### `ui.console.log_error`
 
@@ -107,7 +138,12 @@ def log_warning(label: str, message: str) -> None
 def log_error(label: str, message: str) -> None
 ```
 
-*No docstring.*
+Write an error to stderr, with the time and a label in front.
+
+**Args:**
+
+- `label`: Who is speaking, such as the stage.
+- `message`: The text.
 
 ### `ui.console.print_data_quality_verdict`
 
