@@ -1,6 +1,6 @@
 # API: Webapp
 
-*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.7.0, commit `v1.7.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.webapp.blueprints`](#friendchipwebappblueprints)
 - [`friendchip.webapp.blueprints.bio2tiff`](#friendchipwebappblueprintsbio2tiff)
@@ -15,6 +15,7 @@
 - [`friendchip.webapp.busy`](#friendchipwebappbusy)
 - [`friendchip.webapp.channel_table`](#friendchipwebappchannel_table)
 - [`friendchip.webapp.detected`](#friendchipwebappdetected)
+- [`friendchip.webapp.model_training`](#friendchipwebappmodel_training)
 - [`friendchip.webapp.segmentation_sidecar`](#friendchipwebappsegmentation_sidecar)
 - [`friendchip.webapp.server`](#friendchipwebappserver)
 - [`friendchip.webapp.settings_patches`](#friendchipwebappsettings_patches)
@@ -567,7 +568,7 @@ has to be the string the runner resolves.
 
 ## `friendchip.webapp.blueprints.segmentation`
 
-The segmentation preview, and the correction of a frame's masks by hand.
+The segmentation preview, the correction of masks by hand, and the training on them.
 
 ### `webapp.blueprints.segmentation.api_segmentation_preview`
 
@@ -579,6 +580,15 @@ def api_segmentation_preview() -> ResponseReturnValue
 One frame segmented at the page's settings, beside the saved mask.
 
 Nothing is written.
+
+### `webapp.blueprints.segmentation.api_segmentation_frames`
+
+```python
+@bp.route('/api/segmentation/frames', methods=['POST'])
+def api_segmentation_frames() -> ResponseReturnValue
+```
+
+The first and the last frame that a run reads of a channel at a position.
 
 ### `webapp.blueprints.segmentation.api_segmentation_corrections`
 
@@ -618,6 +628,42 @@ def api_segmentation_correction_delete() -> ResponseReturnValue
 ```
 
 Delete one saved correction; the page has asked.
+
+### `webapp.blueprints.segmentation.api_segmentation_training`
+
+```python
+@bp.route('/api/segmentation/training')
+def api_segmentation_training() -> ResponseReturnValue
+```
+
+How far the training is, and the models trained in the open experiment.
+
+### `webapp.blueprints.segmentation.api_segmentation_training_picture`
+
+```python
+@bp.route('/api/segmentation/training/picture')
+def api_segmentation_training_picture() -> ResponseReturnValue
+```
+
+A held-out frame of a model: corrected, by the built-in network, by the model.
+
+### `webapp.blueprints.segmentation.api_segmentation_training_start`
+
+```python
+@bp.route('/api/segmentation/training/start', methods=['POST'])
+def api_segmentation_training_start() -> ResponseReturnValue
+```
+
+Train a model on the saved corrections of a role; refused while one trains.
+
+### `webapp.blueprints.segmentation.api_segmentation_training_stop`
+
+```python
+@bp.route('/api/segmentation/training/stop', methods=['POST'])
+def api_segmentation_training_stop() -> ResponseReturnValue
+```
+
+Stop the training. Nothing of it is saved.
 
 ## `friendchip.webapp.blueprints.settings`
 
@@ -992,6 +1038,440 @@ nothing on the current Metadata.txt schema.
 - `source_dir`: The experiment's source directory, holding ``Metadata.txt``; None returns the empty defaults.
 - `config`: The experiment config (copied, not modified), for its channel list; None reads the sheet without one.
 
+## `friendchip.webapp.model_training`
+
+Omnipose trained further on the frames corrected by hand.
+
+### `webapp.model_training.MODELS_DIR_NAME`
+
+```python
+MODELS_DIR_NAME = 'models'
+```
+
+The folder of the trained models, inside the folder of the corrections.
+
+### `webapp.model_training.ROLES`
+
+```python
+ROLES: dict[str, tuple[str, str]] = ...
+```
+
+What a model can be trained for: the role, its setting and the network it starts from.
+
+### `webapp.model_training.MIN_CORRECTIONS`
+
+```python
+MIN_CORRECTIONS = 2
+```
+
+The fewest corrections to train on: one to learn from and one held out.
+
+### `webapp.model_training.HELD_OUT_SHARE`
+
+```python
+HELD_OUT_SHARE = 0.2
+```
+
+The share of the corrections held out, rounded up, never all of them.
+
+### `webapp.model_training.TRAINING_STEPS`
+
+```python
+TRAINING_STEPS = 250
+```
+
+Steps of the training, one batch of crops each (`_epochs` says how nearly).
+
+### `webapp.model_training.LEARNING_RATE`
+
+```python
+LEARNING_RATE = 0.02
+```
+
+The highest learning rate: it rises to this over ``WARM_UP_STEPS``, then falls to zero.
+
+### `webapp.model_training.WARM_UP_STEPS`
+
+```python
+WARM_UP_STEPS = 10
+```
+
+### `webapp.model_training.CORRECTIONS_PER_EMPTY_FRAME`
+
+```python
+CORRECTIONS_PER_EMPTY_FRAME = 4
+```
+
+For this many corrections, one frame of nothing but noise is trained on as well.
+
+### `webapp.model_training.EMPTY_FRAMES`
+
+```python
+EMPTY_FRAMES = ((1.0, 0.0), (0.7, 0.0), (0.7, 1.0), (0.0, 0.0))
+```
+
+Their kinds: the blur of the noise in pixels, from a camera's to a pre-smoothed one, and how strong an uneven field is beside it. Coarser noise is left out: it looks like cells to the built-in network too.
+
+### `webapp.model_training.CALIBRATED_OVER`
+
+```python
+CALIBRATED_OVER = tuple(step / 2 for step in range(-4, 6))
+```
+
+The thresholds tried when a trained network's distance output is set right, and the most frames they are tried on.
+
+### `webapp.model_training.CALIBRATED_ON`
+
+```python
+CALIBRATED_ON = 4
+```
+
+### `webapp.model_training.BATCH_CROPS`
+
+```python
+BATCH_CROPS = 8
+```
+
+Crops in a batch when the memory allows it, and the fewest a step is taken with.
+
+### `webapp.model_training.MIN_BATCH_CROPS`
+
+```python
+MIN_BATCH_CROPS = 2
+```
+
+### `webapp.model_training.TRAINING_GPU_BASE_BYTES`
+
+```python
+TRAINING_GPU_BASE_BYTES = 512 * 2 ** 20
+```
+
+GPU memory of a training: a fixed part, and one part for each crop of the batch.
+
+### `webapp.model_training.TRAINING_GPU_BYTES_PER_CROP`
+
+```python
+TRAINING_GPU_BYTES_PER_CROP = 1200 * 2 ** 20
+```
+
+### `webapp.model_training.FOUND_AT`
+
+```python
+FOUND_AT = (0.5, 0.75, 0.9)
+```
+
+The overlaps (IoU) at which a cell counts as found.
+
+### `webapp.model_training.FOLLOWED_FRAMES`
+
+```python
+FOLLOWED_FRAMES = 9
+```
+
+Consecutive frames, around a held-out one, on which the two networks are followed.
+
+### `webapp.model_training.PICTURE_SIDE`
+
+```python
+PICTURE_SIDE = 200
+```
+
+The side, in pixels of the frame, of the piece of a held-out frame that is kept as a picture beside the model, and the side it is drawn at.
+
+### `webapp.model_training.PICTURE_DRAWN_SIDE`
+
+```python
+PICTURE_DRAWN_SIDE = 600
+```
+
+### `webapp.model_training.PICTURE_GAP`
+
+```python
+PICTURE_GAP = 36
+```
+
+The gap between the three pieces of that picture, in drawn pixels.
+
+### `webapp.model_training.AREA_JUMP`
+
+```python
+AREA_JUMP = 0.25
+```
+
+A cell whose area changes by more than this share between two frames has jumped.
+
+### `webapp.model_training.RAGGED_SOLIDITY`
+
+```python
+RAGGED_SOLIDITY = 0.85
+```
+
+A cell that fills less than this share of its convex hull has a ragged outline.
+
+### `webapp.model_training.TrainingRefused`
+
+```python
+class TrainingRefused(ValueError)
+```
+
+Why no training was started, in words for the page.
+
+### `webapp.model_training.role_of`
+
+```python
+def role_of(channel: str) -> str
+```
+
+The role a channel's corrections train: ``"phase"`` or ``"fluorescence"``.
+
+**Args:**
+
+- `channel`: The channel's name.
+
+### `webapp.model_training.hold_out`
+
+```python
+def hold_out(
+    pairs: Sequence[TrainingPair],
+) -> tuple[list[TrainingPair], list[TrainingPair], bool]
+```
+
+The pairs to train on, those held out, and whether they share a position.
+
+Two frames of one position show largely the same cells, so whole positions are held
+out, those with the fewest corrections first, until ``HELD_OUT_SHARE`` is reached.
+With one position, its last frames are held out, and the result is then the
+better for it.
+
+**Args:**
+
+- `pairs`: The corrections of one role, at least ``MIN_CORRECTIONS``.
+
+### `webapp.model_training.Found`
+
+```python
+@dataclass(frozen=True)
+class Found
+    # constructor: __init__(corrected: int, segmented: int, found: tuple[int, ...]) -> None
+```
+
+Fields:
+
+```python
+corrected: int
+segmented: int
+found: tuple[int, ...]  # For each of ``FOUND_AT``, the cells found at that overlap.
+```
+
+How many cells of the corrected masks a network found.
+
+#### `webapp.model_training.Found.scores`
+
+```python
+def scores() -> list[float | None]
+```
+
+Found cells over found, missed and extra ones together; None without any.
+
+### `webapp.model_training.cells_found`
+
+```python
+def cells_found(corrected: np.ndarray, segmented: np.ndarray) -> Found
+```
+
+Pair the cells of two masks of one frame by their overlap.
+
+Above an overlap of a half the partner is unique, so no assignment is needed.
+
+**Args:**
+
+- `corrected`: The labels corrected by hand.
+- `segmented`: The labels a network gave.
+
+### `webapp.model_training.follow`
+
+```python
+def follow(masks: Sequence[np.ndarray]) -> dict[str, float | None]
+```
+
+How steadily cells carry on over consecutive masks, as shares in percent.
+
+Tracking links cells by the same overlap between frames. No correction is needed:
+bacteria do not merge, vanish or change size by a quarter in one frame, so fewer of
+each is better. Cells that leave through the opening count as lost for any network.
+
+**Args:**
+
+- `masks`: The labels of consecutive frames, in order.
+
+### `webapp.model_training.empty_frames`
+
+```python
+def empty_frames(shape: tuple[int, int], count: int, seed: int) -> list[np.ndarray]
+```
+
+Frames without a cell: noise, some of it over a field that varies slowly.
+
+**Args:**
+
+- `shape`: The height and width.
+- `count`: How many.
+- `seed`: Another one gives other noise, to test on than to train on.
+
+### `webapp.model_training.batch_for`
+
+```python
+def batch_for(free_bytes: int | None, headroom: float) -> tuple[int, int]
+```
+
+The crops in a batch, and the GPU memory a training with them may take.
+
+Raises `TrainingRefused` when the free memory does not hold the smallest batch.
+
+**Args:**
+
+- `free_bytes`: The free GPU memory; None when it cannot be asked.
+- `headroom`: The share of it to leave free.
+
+### `webapp.model_training.learning_rate`
+
+```python
+def learning_rate(step: int, steps: int) -> float
+```
+
+The learning rate of a step: a short rise, then half a cosine down to zero.
+
+**Args:**
+
+- `step`: The step, from 0.
+- `steps`: How many steps there are.
+
+### `webapp.model_training.unmatched`
+
+```python
+def unmatched(corrected: np.ndarray, segmented: np.ndarray) -> np.ndarray
+```
+
+The cells of ``segmented`` with no corrected cell that overlaps them by more than
+half, as labels; the rest is 0.
+
+**Args:**
+
+- `corrected`: The labels corrected by hand.
+- `segmented`: The labels a network gave.
+
+### `webapp.model_training.train_model`
+
+```python
+def train_model(config: Mapping[str, Any], role: str, say: Say) -> dict[str, Any]
+```
+
+Train the built-in network of ``role`` further, compare the two and save it.
+
+Until the comparison is made the network is a draft, under the name of an unfinished
+file. ``say`` is told its path, for whoever ends the process to remove it.
+
+Raises `TrainingRefused` when there is nothing to train on, or no memory for it.
+
+**Args:**
+
+- `config`: The experiment's config with the page's segmentation settings.
+- `role`: One of ``ROLES``.
+- `say`: Told what is going on: the phase, and how much of it is done.
+
+**Returns:** The record saved beside the model, with the model's path in the experiment.
+
+### `webapp.model_training.model_picture`
+
+```python
+def model_picture(root: Path, model: str) -> str | None
+```
+
+The picture kept beside a model, as a PNG data URL; None without one.
+
+**Args:**
+
+- `root`: The experiment folder.
+- `model`: The model's path in the experiment, as `list_models` gives it. It is compared with those, never made into a path.
+
+### `webapp.model_training.list_models`
+
+```python
+def list_models(root: Path) -> list[dict[str, Any]]
+```
+
+The trained models of an experiment that have their record, the newest first.
+
+**Args:**
+
+- `root`: The experiment folder.
+
+### `webapp.model_training.ModelTraining`
+
+```python
+@dataclass
+class ModelTraining
+    # constructor: __init__(
+    sidecar: SegmentationSidecar,
+    _lock: threading.Lock = threading.Lock(),
+    _thread: threading.Thread | None = None,
+    _root: Path | None = None,
+    _status: dict[str, Any] = (lambda: {'state': 'idle'})(),
+    _stopping: bool = False,
+) -> None
+```
+
+Fields:
+
+```python
+sidecar: SegmentationSidecar
+```
+
+The one training of a webapp: started, followed and stopped from the page.
+
+#### `webapp.model_training.ModelTraining.running`
+
+```python
+@property
+running: bool
+```
+
+Whether a training runs, of this experiment or of one opened earlier.
+
+#### `webapp.model_training.ModelTraining.status`
+
+```python
+def status(root: Path) -> dict[str, Any]
+```
+
+The state, what is being done and how far it is, for the page.
+
+**Args:**
+
+- `root`: The open experiment. A finished training of another one is not shown; a running one is, as ``elsewhere``.
+
+#### `webapp.model_training.ModelTraining.start`
+
+```python
+def start(config: Mapping[str, Any], role: str, segmentation: Mapping[str, Any]) -> bool
+```
+
+Start a training; False when one is running.
+
+**Args:**
+
+- `config`: The open config.
+- `role`: One of ``ROLES``.
+- `segmentation`: The page's segmentation settings.
+
+#### `webapp.model_training.ModelTraining.stop`
+
+```python
+def stop() -> None
+```
+
+End a running training. Nothing of it is saved.
+
 ## `friendchip.webapp.segmentation_sidecar`
 
 Omnipose kept warm beside the webapp, for the segmentation preview.
@@ -1080,6 +1560,27 @@ Raises `SidecarError` when there is none to ask or it ended.
 - `config`: The open config: its source directory, and the CPU limit.
 - `request`: ``position``, ``channel``, ``frame`` and ``segmentation``.
 
+#### `webapp.segmentation_sidecar.SegmentationSidecar.train`
+
+```python
+def train(
+    config: Mapping[str, Any],
+    request: Mapping[str, Any],
+    follow: Callable[[dict[str, Any]], None],
+) -> dict[str, Any]
+```
+
+Train a model (`model_training.train_model`); what the page shows of it.
+
+It takes minutes, and a preview asked for meanwhile waits. Raises `SidecarError`
+with the reason when there is no model at the end, `stop` included.
+
+**Args:**
+
+- `config`: The open config: its source directory, and the CPU limit.
+- `request`: ``role`` and ``segmentation``.
+- `follow`: Told each step. What it raises ends the training.
+
 #### `webapp.segmentation_sidecar.SegmentationSidecar.stop`
 
 ```python
@@ -1112,13 +1613,38 @@ def png_url(picture: np.ndarray) -> str
 
 - `picture`: An 8-bit image, grey or blue-green-red.
 
+### `webapp.segmentation_sidecar.outlined`
+
+```python
+def outlined(
+    grey: np.ndarray,
+    labels: np.ndarray,
+    *,
+    at_edge: np.ndarray | None = None,
+    rim: int = 0,
+    marked: np.ndarray | None = None,
+    drawn_side: int = _DRAWN_SIDE,
+) -> np.ndarray
+```
+
+``grey`` in blue-green-red with each cell of ``labels`` outlined.
+
+**Args:**
+
+- `grey`: An 8-bit picture of the frame (`grey_picture`).
+- `labels`: The cells to outline.
+- `at_edge`: Cells that a run leaves out, outlined in another colour.
+- `rim`: The width in pixels of the frame's rim, drawn as a line; 0 draws none.
+- `marked`: Cells of ``labels`` to point out, outlined in red.
+- `drawn_side`: A small picture is enlarged by a whole factor up to this side.
+
 ### `webapp.segmentation_sidecar.main`
 
 ```python
 def main() -> None
 ```
 
-Serve previews until the webapp ends or asks for none for ``SIDECAR_IDLE_S``.
+Serve the webapp until it ends or asks for nothing for ``SIDECAR_IDLE_S``.
 
 ## `friendchip.webapp.server`
 
@@ -2395,6 +2921,7 @@ class OpenCorrection
     links: Links,
     digest: str,
     saved: str | None,
+    rim: int = 0,
 ) -> None
 ```
 
@@ -2406,6 +2933,7 @@ labels: np.ndarray | None
 links: Links
 digest: str
 saved: str | None
+rim: int = 0  # The width of the frame's rim: a run leaves out every cell that touches it.
 ```
 
 A frame to correct: its image, the labels to start from and their links.

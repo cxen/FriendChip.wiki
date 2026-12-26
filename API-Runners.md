@@ -1,6 +1,6 @@
 # API: Runners
 
-*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.7.0, commit `v1.7.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.runners.accessory_masks`](#friendchiprunnersaccessory_masks)
 - [`friendchip.runners.bio2tiff`](#friendchiprunnersbio2tiff)
@@ -5214,6 +5214,14 @@ REPORTER_BAND_UM = 4.0
 
 The height, in µm, of the band of chamber depth, centred on a cell's centroid row and across the whole chamber, whose cell-free in-chamber pixels give the ``band`` reporter background: their MEDIAN. Measured on a reporter experiment, 2026-11-27: it follows the field along the chamber as ``local`` does, but one bright cluster's light is a small share of a band's free pixels where it is most of a 6.6 µm box's, so a clustered ON cell read 0.66 of its band reading against ``local`` (isolated ON cells 0.85). Converted to an odd pixel count by `_band_px`.
 
+### `runners.lineage.REPORTER_BAND_MIN_FREE_PIXELS`
+
+```python
+REPORTER_BAND_MIN_FREE_PIXELS = 25
+```
+
+Fewer cell-free pixels than this in a cell's band is no estimate: the cell reads NaN. Its own number, not the frame background's 100: a small packed chamber has fewer free pixels in a band, and at 100 one of 171 cells a frame read NaN for 78% of them. At 25 every cell of it is measured, and a band that held 100 reads as before.
+
 ### `runners.lineage.crop_mask_shape_refusal`
 
 ```python
@@ -6113,6 +6121,14 @@ OMNIPOSE_BUILTIN_MODELS: tuple[str, ...] = ...
 
 The built-in networks `segmentation.omnipose.model_phase` and ``model_fluorescence`` accept by name: Omnipose's two-channel 2D networks with a boundary output, its ``C2_BD_MODELS``, the shape this stage's evaluation was written for. Its other names are Cellpose networks, a 3D plant network and an affinity network. Listed here because the page and `verify` read the key in an environment without Omnipose, and because Omnipose turns a name it does not know into ``cyto`` without an error.
 
+### `runners.segmentation.OMNIPOSE_DOWNLOADED_MODELS`
+
+```python
+OMNIPOSE_DOWNLOADED_MODELS: tuple[str, ...] = tuple(ZENODO_MODELS)
+```
+
+Models of other authors, offered by name and downloaded from Zenodo in their latest version (`io.model_store`).
+
 ### `runners.segmentation.OMNIPOSE_MODEL_KEYS`
 
 ```python
@@ -6459,6 +6475,7 @@ class SegmentationFrame
     saved: np.ndarray | None,
     evidence: bool,
     notes: tuple[str, ...],
+    span: tuple[int, int] = (0, 0),
 ) -> None
 ```
 
@@ -6472,6 +6489,7 @@ mask_path: Path
 saved: np.ndarray | None
 evidence: bool
 notes: tuple[str, ...]
+span: tuple[int, int] = (0, 0)  # The first and the last frame a run reads of this channel here.
 ```
 
 One frame as the stage reads it for Omnipose, and the mask last saved for it.
@@ -6489,6 +6507,8 @@ class SegmentationPreview
     frame_number: int,
     image: np.ndarray,
     labels: np.ndarray,
+    at_edge: np.ndarray,
+    rim: int,
     saved: np.ndarray | None,
     notes: tuple[str, ...],
 ) -> None
@@ -6500,6 +6520,8 @@ Fields:
 frame_number: int
 image: np.ndarray
 labels: np.ndarray
+at_edge: np.ndarray
+rim: int
 saved: np.ndarray | None
 notes: tuple[str, ...]
 ```
@@ -6508,6 +6530,9 @@ One frame segmented as the stage would, and the mask the stage last saved for it
 
 ``labels`` equals the mask file a run with the same config writes for the frame;
 ``saved`` is that file as it is now, None when there is none to compare.
+``at_edge`` holds the cells that Omnipose found and the run leaves out because they
+touch the rim of the frame, ``rim`` pixels wide; where masks are not edge-cleaned
+it is empty and ``rim`` is 0.
 
 ### `runners.segmentation.read_segmentation_frame`
 

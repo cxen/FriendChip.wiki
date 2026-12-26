@@ -280,94 +280,6 @@ This page is generated from the source each time the wiki is published; do not e
 |---|---|
 | `segmentation.max_gpu_jobs` | `0` |
 
-#### Omnipose mask threshold
-
-**Why it is here.** Omnipose sometimes drops patches of real cells for a frame; a lower cut lets more of each image count as cell, which keeps those cells.
-
-**What it does.** How much of Omnipose's distance field counts as cell. Default **-2**. Lower admits more: try **-4** (with tiling off) if patches of cells vanish for single frames. **-5** masks the empty chamber. Set per experiment; changing it re-segments.
-
-| Config key | Default |
-|---|---|
-| `segmentation.omnipose.mask_threshold` | `-2.0` |
-
-#### Tile frames
-
-**Why it is here.** Omnipose adjusts brightness tile by tile; on some images that loses patches of cells, which working on the whole frame at once avoids.
-
-**What it does.** On (default): each frame is cut into tiles normalised separately. Off: the whole frame at once — helps against single-frame patch dropouts.
-
-| Config key | Default |
-|---|---|
-| `segmentation.omnipose.tile` | `true` |
-
-#### Pre-smooth sigma
-
-**Why it is here.** A slight blur can stop Omnipose from losing whole frames on grainy images, at the risk of merging neighbouring cells.
-
-**What it does.** Gaussian blur (σ, px) on the image Omnipose sees; nothing else reads it. **0** = off (default). Try **0.7** if whole frames collapse every few frames. **1.0** merges cells. 0–3; outside that it is clamped. Changing it re-segments.
-
-| Config key | Default |
-|---|---|
-| `segmentation.omnipose.presmooth_sigma` | `0.0` |
-
-#### Smallest object
-
-**Why it is here.** Specks and slivers at cell junctions are not cells; on images at another magnification, the size that tells them from a cell is another one.
-
-**What it does.** Omnipose drops any object with fewer pixels than this. An area in pixels, not scaled by the pixel size. Default **30**; **0** keeps every object. Changing it re-segments.
-
-| Config key | Default |
-|---|---|
-| `segmentation.omnipose.min_size` | `30` |
-
-#### Flow threshold
-
-**Why it is here.** It can remove badly formed masks on images where Omnipose draws some; it is off because it did not help on crowded chambers.
-
-**What it does.** Omnipose drops a mask whose shape disagrees with the flow field it was drawn from by more than this. Default **0** = the check is off. On 12 crowded frames 0.4 gave no better masks for tracking and took 80% longer. Changing it re-segments.
-
-| Config key | Default |
-|---|---|
-| `segmentation.omnipose.flow_threshold` | `0.0` |
-
-#### Phase model
-
-**Why it is here.** The built-in model was trained on other people's images; one trained on yours may outline your cells better.
-
-**What it does.** The network that outlines cells in Phase. Blank = `bact_phase_omni`. Type another built-in (`bact_fluor_omni`, `worm_omni`, `worm_bact_omni`, `worm_high_res_omni`, `cyto2_omni`) or the path of your own Omnipose model, from the experiment folder. An unknown one is refused. Changing it, or retraining the file, re-segments.
-
-| Config key | Default |
-|---|---|
-| `segmentation.omnipose.model_phase` | blank |
-
-#### Fluorescence model
-
-**Why it is here.** Under the Validated identity rule the fluorescence masks are the evidence for which strain a cell is, so a better model there can improve those calls.
-
-**What it does.** As the Phase model, for the fluorescence images Omnipose segments. Blank = `bact_fluor_omni`. It is used only for the channels ticked under **Applies to**, which starts as Phase alone, so tick the fluorescence channel too; the threshold, tiling and the other settings here then apply to it as well.
-
-| Config key | Default |
-|---|---|
-| `segmentation.omnipose.model_fluorescence` | blank |
-
-#### Applies to (Omnipose settings)
-
-**Why it is here.** The tuned Omnipose settings help on Phase but can hurt on a fluorescence channel, so you choose where they apply.
-
-**What it does.** Channels the Omnipose settings here apply to, the models included; others keep the defaults. Default **Phase** only — on mCherry, -4 / untiled can mask a whole empty frame. Changing it re-segments.
-
-| Config key | Default |
-|---|---|
-| `segmentation.omnipose.channels` | `["Phase"]` |
-
-#### Segmentation preview
-
-**Why it is here.** To see what a setting does to your cells before you segment a whole experiment with it.
-
-**What it does.** One frame segmented at the settings on this page, beside the mask already saved for it. The same code as a run. The preview saves no mask; a setting you edit is saved as usual. Blank frame = the middle one. **Correct…** opens the masks in an editor.
-
-This control writes no config key.
-
 #### Identity rule
 
 **Why it is here.** Cells where the two strains meet are the hardest to assign to a strain, and this chooses how that call is made.
@@ -1868,3 +1780,101 @@ This control writes no config key.
 | Config key | Default |
 |---|---|
 | `slurm.cuda_module` | blank |
+
+## Segmentation Workbench
+
+### Omnipose mask threshold
+
+**Why it is here.** Omnipose sometimes drops patches of real cells for a frame; a lower cut lets more of each image count as cell, which keeps those cells.
+
+**What it does.** How much of Omnipose's distance field counts as cell. Default **-2**. Lower admits more: try **-4** (with tiling off) if patches of cells vanish for single frames. **-5** masks the empty chamber. Set per experiment; changing it re-segments.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.mask_threshold` | `-2.0` |
+
+### Pre-smooth sigma
+
+**Why it is here.** A slight blur can stop Omnipose from losing whole frames on grainy images, at the risk of merging neighbouring cells.
+
+**What it does.** Gaussian blur (σ, px) on the image Omnipose sees; nothing else reads it. **0** = off (default). Try **0.7** if whole frames collapse every few frames. **1.0** merges cells. 0–3; outside that it is clamped. Changing it re-segments.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.presmooth_sigma` | `0.0` |
+
+### Smallest object
+
+**Why it is here.** Specks and slivers at cell junctions are not cells; on images at another magnification, the size that tells them from a cell is another one.
+
+**What it does.** Omnipose drops any object with fewer pixels than this. An area in pixels, not scaled by the pixel size. Default **30**; **0** keeps every object. Changing it re-segments.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.min_size` | `30` |
+
+### Flow threshold
+
+**Why it is here.** It can remove badly formed masks on images where Omnipose draws some; it is off because it did not help on crowded chambers.
+
+**What it does.** Omnipose drops a mask whose shape disagrees with the flow field it was drawn from by more than this. Default **0** = the check is off. On 12 crowded frames 0.4 gave no better masks for tracking and took 80% longer. Changing it re-segments.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.flow_threshold` | `0.0` |
+
+### Phase model
+
+**Why it is here.** The built-in model was trained on other people's images; one trained on yours may outline your cells better.
+
+**What it does.** The network that outlines cells in Phase. Blank = `bact_phase_omni`. The menu offers the models trained in this experiment and the other built-ins (`bact_fluor_omni`, `worm_omni`, `worm_bact_omni`, `worm_high_res_omni`, `cyto2_omni`). `bact_bf_omni` is a brightfield model by Lo et al. (2024), downloaded from Zenodo in its latest version; non-commercial use only. A model file of your own goes in the config, as a path from the experiment folder. Changing it, or retraining the file, re-segments.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.model_phase` | blank |
+
+### Fluorescence model
+
+**Why it is here.** Under the Validated identity rule the fluorescence masks are the evidence for which strain a cell is, so a better model there can improve those calls.
+
+**What it does.** As the Phase model, for the fluorescence images Omnipose segments. Blank = `bact_fluor_omni`. It is used only for the channels ticked under **Use these settings on**, which starts as Phase alone, so tick the fluorescence channel too; the threshold, tiling and the other settings here then apply to it as well.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.model_fluorescence` | blank |
+
+### Use these settings on
+
+**Why it is here.** The tuned Omnipose settings help on Phase but can hurt on a fluorescence channel, so you choose where they apply.
+
+**What it does.** Channels the Omnipose settings here apply to, the models included; others keep the defaults. Default **Phase** only — on mCherry, -4 / untiled can mask a whole empty frame. Changing it re-segments.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.channels` | `["Phase"]` |
+
+### Tile frames
+
+**Why it is here.** Omnipose adjusts brightness tile by tile; on some images that loses patches of cells, which working on the whole frame at once avoids.
+
+**What it does.** On (default): each frame is cut into tiles normalised separately. Off: the whole frame at once — helps against single-frame patch dropouts.
+
+| Config key | Default |
+|---|---|
+| `segmentation.omnipose.tile` | `true` |
+
+### Segmentation preview
+
+**Why it is here.** To see what a setting does to your cells before you segment a whole experiment with it.
+
+**What it does.** One frame segmented at the settings on this page, beside the mask already saved for it. The same code as a run. The preview saves no mask; a setting you edit is saved as usual. Blank frame = the middle one. **Correct…** opens the masks in an editor.
+
+This control writes no config key.
+
+### Train a model
+
+**Why it is here.** When Omnipose keeps making the same mistake on your images, examples of the right cells can teach it better than any setting.
+
+**What it does.** Trains the built-in Omnipose model further on your saved corrections of Phase, or of the fluorescence channels. Some corrections are held out, and the table compares both models on them. Nothing changes until you press **Use**; the next run then segments again. Aim for ten or more corrected frames, from several positions.
+
+This control writes no config key.

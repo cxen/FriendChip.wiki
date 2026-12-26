@@ -1,10 +1,11 @@
 # API: IO
 
-*Generated from the source (v1.6.0, commit `v1.6.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
+*Generated from the source (v1.7.0, commit `v1.7.0`) by `scripts/build_api_wiki.py`. Do not edit this page: edit the docstring and republish.*
 
 - [`friendchip.io.discovery`](#friendchipiodiscovery)
 - [`friendchip.io.frame_times`](#friendchipioframe_times)
 - [`friendchip.io.install`](#friendchipioinstall)
+- [`friendchip.io.model_store`](#friendchipiomodel_store)
 - [`friendchip.io.montage_review`](#friendchipiomontage_review)
 - [`friendchip.io.names`](#friendchipionames)
 - [`friendchip.io.scopes`](#friendchipioscopes)
@@ -437,6 +438,91 @@ The ``pixi run`` command line that runs ``command`` in ``env``.
 - `env`: The pixi environment.
 - `*command`: The program and its arguments.
 - `as_is`: Run in the environment as it is installed, never solving or installing first, on an install this account can write too.
+
+## `friendchip.io.model_store`
+
+Segmentation models that are downloaded from Zenodo, always in their latest version.
+
+### `io.model_store.ZENODO_TIMEOUT_S`
+
+```python
+ZENODO_TIMEOUT_S = 30
+```
+
+Seconds to wait for Zenodo to answer, and to send a file.
+
+### `io.model_store.ZenodoModel`
+
+```python
+@dataclass(frozen=True)
+class ZenodoModel
+    # constructor: __init__(record: int, what: str, licence: str, cite: str) -> None
+```
+
+Fields:
+
+```python
+record: int
+what: str
+licence: str
+cite: str
+```
+
+A model on Zenodo: any version's record, what it is, and its terms.
+
+### `io.model_store.ZENODO_MODELS`
+
+```python
+ZENODO_MODELS: dict[str, ZenodoModel] = ...
+```
+
+The models offered by name, beside Omnipose's own. The brightfield model is a one-channel network without a boundary output (Lo et al. 2024).
+
+### `io.model_store.ModelUnavailable`
+
+```python
+class ModelUnavailable(RuntimeError)
+```
+
+Why a model is not on this computer, in words for the log and the page.
+
+### `io.model_store.models_dir`
+
+```python
+def models_dir() -> Path
+```
+
+The folder Omnipose keeps its networks in, where these are kept too.
+
+### `io.model_store.cached_model`
+
+```python
+def cached_model(name: str) -> Path | None
+```
+
+The file of ``name`` on this computer, or None when it was never fetched.
+
+**Args:**
+
+- `name`: One of ``ZENODO_MODELS``.
+
+### `io.model_store.fetch_latest`
+
+```python
+def fetch_latest(name: str) -> tuple[Path, str]
+```
+
+The file of ``name`` in its record's latest version, and what was done.
+
+Asks Zenodo for the latest version and downloads it when the file here is another
+one or none. Without an answer the file here is used as it is. Raises
+`ModelUnavailable` when there is neither an answer nor a file.
+
+**Args:**
+
+- `name`: One of ``ZENODO_MODELS``.
+
+**Returns:** The file's path, and a sentence: which version it is, and whether it was downloaded, already here, or could not be checked.
 
 ## `friendchip.io.montage_review`
 
